@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#172033">
+<title>ORDER CONTROL</title>
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--ink:#172033;--muted:#667085;--line:#e4e8ef;--blue:#2457c5;--green:#16834a;--yellow:#a66b00;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#172033;color:white;padding:18px 16px 16px;position:sticky;top:0;z-index:5}
+header .top{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:20px;letter-spacing:.5px;margin:0}header small{color:#c8d0df}
+main{max-width:760px;margin:auto;padding:14px 12px 100px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 0 14px}
+button,.btn{border:0;border-radius:10px;padding:12px 13px;font:inherit;font-weight:650;cursor:pointer;background:#e8edf7;color:#23324d}
+button.primary{background:var(--blue);color:white}.tabs button{padding:11px 5px;font-size:13px}.tabs button.active{background:#172033;color:#fff}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px #17203308}
+h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:12px;font-weight:700;color:#475467;margin:0 0 5px}
+input,select,textarea{width:100%;border:1px solid #cfd6e2;border-radius:9px;padding:11px 10px;font:inherit;background:white;color:var(--ink);min-width:0}
+input[type=checkbox]{width:19px;height:19px;accent-color:var(--blue)}
+.field{margin-bottom:11px}.full{grid-column:1/-1}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1}
+.hidden{display:none!important}.pill{font-size:11px;font-weight:750;border-radius:99px;padding:5px 8px;white-space:nowrap;background:#edf0f5;color:#475467}
+.pill.green{background:#e5f5eb;color:#126b3b}.pill.yellow{background:#fff3d6;color:#885900}.pill.blue{background:#e8efff;color:#244da8}.pill.red{background:#fde9e7;color:#a21c13}
+.order{border-left:5px solid #98a2b3}.order.wait{border-left-color:#e0a000}.order.ready{border-left-color:#16834a}.order h3{margin:0;font-size:16px}
+.order-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.order-meta{margin-top:7px;line-height:1.55}.order-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.checkline{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:650}
+.statrow{display:flex;gap:8px}.stat{flex:1;background:#f7f8fa;border-radius:10px;padding:10px}.stat b{display:block;font-size:20px}
+.notice{background:#fff8e8;border:1px solid #f1d89b;color:#775000;padding:10px;border-radius:10px;font-size:13px;margin:10px 0}
+.package{padding:9px;border:1px solid var(--line);border-radius:9px;margin-top:7px;font-size:13px}
+footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:4}
+footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
+@media(max-width:430px){.grid{grid-template-columns:1fr 1fr}.grid .full{grid-column:1/-1}.tabs button{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Prototipo personale · archivio locale</small></div><span class="pill" style="background:#263653;color:#dce6fa">MVP 0.1</span></div></header>
+<main>
+<div class="tabs">
+<button class="active" data-tab="orders">Ordini</button>
+<button data-tab="new">Nuovo ordine</button>
+<button data-tab="backup">Backup</button>
+</div>
+
+<section id="orders">
+<div class="statrow">
+<div class="stat"><span class="muted">Registrati</span><b id="countAll">0</b></div>
+<div class="stat"><span class="muted">Pronti</span><b id="countReady">0</b></div>
+<div class="stat"><span class="muted">In attesa</span><b id="countWait">0</b></div>
+</div>
+<div class="card" style="margin-top:12px">
+<label for="search">Cerca ordine, cliente o colore</label>
+<input id="search" placeholder="Es. 917962 oppure RAL 9010">
+</div>
+<div id="orderList"></div>
+<p class="muted" id="empty">Nessun ordine registrato. Usa “Nuovo ordine” per iniziare.</p>
+</section>
+
+<section id="new" class="hidden">
+<div class="card">
+<h2>Nuovo ordine</h2>
+<div class="grid">
+<div class="field"><label>Numero ordine (con lotto)</label><input id="code" placeholder="917962_0"></div>
+<div class="field"><label>Cliente</label><input id="client" placeholder="Nome cliente"></div>
+<div class="field"><label>Colore / codice RAL</label><input id="color" placeholder="RAL 9010"></div>
+<div class="field"><label>Quantità profili (se nota)</label><input id="qty" placeholder="Es. 30 ML"></div>
+<div class="field full"><label>Scadenza programmata</label><input id="due" type="date"></div>
+<div class="field full"><label>Scadenza aggiornata (se anticipata/modificata)</label><input id="newDue" type="date"></div>
+</div>
+<div class="notice" id="classification">La categoria sarà riconosciuta dal numero ordine: 2 = gocciolatoi, 5 = persiane, 9 = finestre.</div>
+<div id="windowParts" class="hidden">
+<h2>Componenti ordine finestre</h2>
+<div class="grid">
+<div class="field"><label>Ante</label><input id="ante" type="number" min="0" placeholder="0"></div>
+<div class="field"><label>Telai</label><input id="telai" type="number" min="0" placeholder="0"></div>
+<div class="field"><label>Spezzoni Brescia</label><input id="brescia" type="number" min="0" placeholder="0"></div>
+<div class="field"><label>Spezzoni post-verniciatura</label><input id="post" type="number" min="0" placeholder="0"></div>
+<div class="field full"><label>Spezzoni recupero</label><input id="recupero" type="number" min="0" placeholder="0"></div>
+</div>
+</div>
+<div id="persianaParts" class="hidden">
+<h2>Persiane</h2>
+<div class="grid">
+<div class="field"><label>Tipo</label><select id="persianaType"><option>Non specificato</option><option>Persiane montate</option><option>Solo barre</option></select></div>
+<div class="field"><label>Numero barre (se noto)</label><input id="bars" type="number" min="0" placeholder="Facoltativo"></div>
+</div>
+</div>
+<div class="field"><label>Pacchi iniziali</label><input id="packages" type="number" min="0" value="1"></div>
+<div class="field"><label>Ubicazione (facoltativa)</label><input id="location" placeholder="Es. Cantilever A, livello 5"></div>
+<div class="field"><label>Note (facoltative)</label><textarea id="notes" rows="2" placeholder="Solo informazioni utili"></textarea></div>
+<div class="field"><label>Ordine completo?</label><select id="complete"><option value="yes">Sì, pronto da agganciare</option><option value="no">No, in attesa di completamento</option></select></div>
+<div class="actions"><button class="primary" id="save">Salva ordine</button><button id="clear">Pulisci</button></div>
+<p class="muted" style="margin-bottom:0">I lotti restano sempre separati. Il suffisso A/B viene riconosciuto come rifacimento.</p>
+</div>
+</section>
+
+<section id="backup" class="hidden">
+<div class="card">
+<h2>Backup e ripristino</h2>
+<p class="muted">I dati restano in questo browser su questo dispositivo. Esporta regolarmente una copia JSON. Non cancellare i dati del sito senza aver prima fatto un backup.</p>
+<div class="actions"><button class="primary" id="export">Esporta backup</button><button id="importBtn">Importa backup</button></div>
+<input class="hidden" id="importFile" type="file" accept=".json,application/json">
+<div class="notice">Questo prototipo non sincronizza i dati con altri dispositivi e non è ancora una PWA installabile. L'installazione stabile su iPhone richiederà successivamente un hosting HTTPS gratuito.</div>
+</div>
+</section>
+</main>
+<footer><span>Prototipo locale. Prima di usarlo in produzione, verifica sempre i dati estratti e conserva un backup.</span></footer>
+
+<script>
+const KEY='order-control-mvp-01';
+let data=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function classify(code){let n=(code||'').trim();let base=n.split('_')[0];let suffix=n.includes('_')?n.split('_').pop().toUpperCase():'';let cat=base.startsWith('2')?'Barre gocciolatoi':base.startsWith('5')?'Persiane':base.startsWith('9')?'Finestre':'Da classificare';return {cat,refit:['A','B'].includes(suffix),lot:['A','B'].includes(suffix)?'':suffix}}
+function $(id){return document.getElementById(id)}
+function switchTab(tab){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(tab).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+$('code').addEventListener('input',()=>{let x=classify($('code').value);$('classification').textContent='Categoria riconosciuta: '+x.cat+(x.refit?' · Rifacimento':'')+(x.lot&&!x.refit?' · Lotto '+x.lot:'');$('windowParts').classList.toggle('hidden',x.cat!=='Finestre');$('persianaParts').classList.toggle('hidden',x.cat!=='Persiane')});
+function val(id){return $(id).value.trim()}
+function clearForm(){['code','client','color','qty','due','newDue','ante','telai','brescia','post','recupero','bars','location','notes'].forEach(id=>$(id).value='');$('packages').value='1';$('complete').value='yes';$('persianaType').value='Non specificato';$('classification').textContent='La categoria sarà riconosciuta dal numero ordine: 2 = gocciolatoi, 5 = persiane, 9 = finestre.';$('windowParts').classList.add('hidden');$('persianaParts').classList.add('hidden')}
+$('clear').onclick=clearForm;
+$('save').onclick=()=>{
+ const code=val('code');if(!code){alert('Inserisci il numero ordine.');return}
+ if(data.some(o=>o.code.toLowerCase()===code.toLowerCase())){if(!confirm('Questo codice ordine è già registrato. Vuoi comunque inserirlo?'))return}
+ const c=classify(code);
+ const packages=Math.max(1,parseInt(val('packages')||'1',10));
+ const parts={ante:val('ante'),telai:val('telai'),brescia:val('brescia'),post:val('post'),recupero:val('recupero')};
+ const order={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),code,client:val('client'),color:val('color'),qty:val('qty'),due:val('due'),newDue:val('newDue'),category:c.cat,refit:c.refit,lot:c.lot,complete:val('complete')==='yes',attached:false,parts,persianaType:val('persianaType'),bars:val('bars'),notes:val('notes'),packages:Array.from({length:packages},(_,i)=>({id:i+1,location:val('location'),qty:'',qtyKnown:false}))};
+ data.unshift(order);persist();clearForm();switchTab('orders');
+};
+function dateFmt(s){if(!s)return 'Non indicata';let [y,m,d]=s.split('-');return `${d}/${m}/${y}`}
+function render(){
+ let q=($('search').value||'').toLowerCase();
+ let list=data.filter(o=>[o.code,o.client,o.color,o.category].join(' ').toLowerCase().includes(q));
+ $('countAll').textContent=data.length;$('countReady').textContent=data.filter(o=>o.complete&&!o.attached).length;$('countWait').textContent=data.filter(o=>!o.complete).length;
+ $('empty').classList.toggle('hidden',list.length>0);
+ $('orderList').innerHTML=list.map(o=>{
+ let due=o.newDue||o.due;let comp=Object.entries(o.parts||{}).filter(([k,v])=>v).map(([k,v])=>({ante:'Ante',telai:'Telai',brescia:'Brescia',post:'Post-verniciatura',recupero:'Recupero'}[k]+': '+v)).join(' · ');
+ let pk=(o.packages||[]).map(p=>`<div class="package">Pacco ${p.id} · ${p.qtyKnown?p.qty+' barre':'quantità non verificata'} · ${esc(p.location||'ubicazione non indicata')}</div>`).join('');
+ return `<article class="card order ${o.complete?'ready':'wait'}"><div class="order-head"><div><h3>${esc(o.code)} ${o.refit?'<span class="pill blue">Rifacimento</span>':''}</h3><div class="muted">${esc(o.client||'Cliente non indicato')}</div></div><span class="pill ${o.attached?'blue':o.complete?'green':'yellow'}">${o.attached?'Agganciato':o.complete?'Pronto':'In attesa'}</span></div><div class="order-meta"><b>${esc(o.color||'Colore non indicato')}</b> · ${esc(o.category)}<br>Quantità: ${esc(o.qty||'Non indicata')}<br>Scadenza: ${dateFmt(due)} ${o.newDue&&o.due?`<span class="muted">(originaria ${dateFmt(o.due)})</span>`:''}${comp?'<br>'+esc(comp):''}<br>Pacchi: ${(o.packages||[]).length}</div><details><summary class="muted" style="margin-top:10px">Pacchi, ubicazioni e dettagli</summary>${pk}<div class="package">Note: ${esc(o.notes||'Nessuna')}</div><div class="actions" style="margin-top:9px"><button onclick="editOrder('${o.id}')">Modifica dati</button><button onclick="addPackage('${o.id}')">+ Pacco</button></div></details><div class="order-bottom"><label class="checkline"><input type="checkbox" ${o.attached?'checked':''} onchange="toggleAttached('${o.id}',this.checked)"> Già agganciato</label><button onclick="removeOrder('${o.id}')" style="padding:8px 10px;color:#a21c13;background:#fff0ee">Elimina</button></div></article>`;
+ }).join('');
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('search').oninput=render;
+window.toggleAttached=(id,v)=>{let o=data.find(x=>x.id===id);if(o){o.attached=v;persist()}};
+window.removeOrder=id=>{if(confirm('Eliminare questo ordine?')){data=data.filter(x=>x.id!==id);persist()}};
+window.addPackage=id=>{let o=data.find(x=>x.id===id);if(!o)return;o.packages.push({id:o.packages.length+1,location:'',qty:'',qtyKnown:false});persist()};
+window.editOrder=id=>{let o=data.find(x=>x.id===id);if(!o)return;let due=prompt('Nuova scadenza effettiva (GG/MM/AAAA), lascia vuoto per non modificare:',dateFmt(o.newDue||o.due));if(due===null)return;let m=due.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(due.trim()&&!m){alert('Formato data non valido. Usa GG/MM/AAAA.');return}if(m)o.newDue=`${m[3]}-${m[2]}-${m[1]}`;let loc=prompt('Ubicazione dei pacchi (testo libero):',o.packages?.[0]?.location||'');if(loc!==null)(o.packages||[]).forEach(p=>p.location=loc);let complete=confirm('L’ordine è completo? OK = pronto, Annulla = in attesa.');o.complete=complete;persist()};
+$('export').onclick=()=>{let blob=new Blob([JSON.stringify({app:'ORDER CONTROL',version:1,exportedAt:new Date().toISOString(),orders:data},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='order-control-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());let incoming=Array.isArray(obj)?obj:obj.orders;if(!Array.isArray(incoming))throw Error();if(confirm('Importare '+incoming.length+' ordini? I dati attuali verranno sostituiti.')){data=incoming;persist();alert('Backup importato.')}}catch(err){alert('File di backup non valido.')}e.target.value=''};
+render();
+</script>
+</body></html>
