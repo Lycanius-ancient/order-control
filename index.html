@@ -10,7 +10,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{background:#172033;color:white;padding:18px 16px 16px;position:sticky;top:0;z-index:5}
 header .top{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:20px;letter-spacing:.5px;margin:0}header small{color:#c8d0df}
-main{max-width:760px;margin:auto;padding:14px 12px 100px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 0 14px}
+main{max-width:760px;margin:auto;padding:14px 12px 100px}.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:0 0 14px}
 button,.btn{border:0;border-radius:10px;padding:12px 13px;font:inherit;font-weight:650;cursor:pointer;background:#e8edf7;color:#23324d}
 button.primary{background:var(--blue);color:white}.tabs button{padding:11px 5px;font-size:13px}.tabs button.active{background:#172033;color:#fff}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px #17203308}
@@ -34,11 +34,12 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 </style>
 </head>
 <body>
-<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Prototipo personale · archivio locale</small></div><span class="pill" style="background:#263653;color:#dce6fa">MVP 0.1</span></div></header>
+<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Prototipo personale · archivio locale</small></div><span class="pill" style="background:#263653;color:#dce6fa">MVP 0.3</span></div></header>
 <main>
 <div class="tabs">
 <button class="active" data-tab="orders">Ordini</button>
 <button data-tab="new">Nuovo ordine</button>
+<button data-tab="schedule">Avanzamento</button>
 <button data-tab="backup">Backup</button>
 </div>
 
@@ -60,6 +61,7 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 <div class="card">
 <h2>Nuovo ordine</h2>
 <div class="grid">
+<div class="field full"><label>Foto etichetta pacco (facoltativa)</label><input id="labelPhotos" type="file" accept="image/*" capture="environment" multiple><button type="button" id="readLabel" style="margin-top:7px;width:100%">Leggi etichetta/e</button><div class="muted" id="labelStatus">La foto viene elaborata nel browser. Verifica sempre i dati compilati.</div></div>
 <div class="field"><label>Numero ordine (con lotto)</label><input id="code" placeholder="917962_0"></div>
 <div class="field"><label>Cliente</label><input id="client" placeholder="Nome cliente"></div>
 <div class="field"><label>Colore / codice RAL</label><input id="color" placeholder="RAL 9010"></div>
@@ -94,6 +96,24 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 </div>
 </section>
 
+<section id="schedule" class="hidden">
+<div class="card">
+<h2>Importazione liste di lavoro</h2>
+<p class="muted">Carica una o più fotografie, anche di tipologie diverse. Le liste possono contenere gli stessi ordini: l’app li unirà usando il codice completo, mantenendo la provenienza e segnalando i conflitti.</p>
+<div class="field"><label>Fotografie lista (puoi selezionarne più di una)</label><input id="schedulePhotos" type="file" accept="image/*" capture="environment" multiple></div>
+<button class="primary" id="readSchedule" style="width:100%">Leggi fotografie</button>
+<div id="ocrProgress" class="muted" style="margin-top:9px"></div>
+<div class="field" style="margin-top:12px"><label>Testo riconosciuto (modificabile)</label><textarea id="ocrText" rows="7" placeholder="Qui comparirà il testo letto dalle fotografie..."></textarea></div>
+<div class="notice">Le tre tipologie vengono riconosciute dalle intestazioni. L’OCR propone i codici, ma non certifica l’estrazione delle colonne: verifica ogni dato prima di confermare.</div>
+<div class="actions"><button id="buildRows" style="flex:2">Prepara righe da confermare</button><button id="addManualRow" style="flex:1">+ Riga manuale</button></div>
+</div>
+<div class="card" id="scheduleReview">
+<h2>Righe da confermare</h2><div class="muted" id="reviewHint">Nessuna riga preparata.</div><div id="scheduleRows"></div>
+<div class="actions" style="margin-top:10px"><button class="primary" id="saveSchedule">Salva lista confermata</button><button id="clearSchedule">Svuota bozza</button></div>
+</div>
+<div class="card"><h2>Archivio ordini da liste</h2><div id="savedSchedule" class="muted">Nessuna lista salvata.</div></div>
+</section>
+
 <section id="backup" class="hidden">
 <div class="card">
 <h2>Backup e ripristino</h2>
@@ -106,14 +126,20 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 </main>
 <footer><span>Prototipo locale. Prima di usarlo in produzione, verifica sempre i dati estratti e conserva un backup.</span></footer>
 
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 const KEY='order-control-mvp-01';
 let data=load();
+const SCHEDULE_KEY='order-control-schedule-01';
+let schedule=loadSchedule(); let draftRows=[];
+function loadSchedule(){try{return JSON.parse(localStorage.getItem(SCHEDULE_KEY)||'[]')}catch(e){return []}}
+function saveScheduleData(){localStorage.setItem(SCHEDULE_KEY,JSON.stringify(schedule));renderSchedule()}
+
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
 function persist(){localStorage.setItem(KEY,JSON.stringify(data));render()}
 function classify(code){let n=(code||'').trim();let base=n.split('_')[0];let suffix=n.includes('_')?n.split('_').pop().toUpperCase():'';let cat=base.startsWith('2')?'Barre gocciolatoi':base.startsWith('5')?'Persiane':base.startsWith('9')?'Finestre':'Da classificare';return {cat,refit:['A','B'].includes(suffix),lot:['A','B'].includes(suffix)?'':suffix}}
 function $(id){return document.getElementById(id)}
-function switchTab(tab){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(tab).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))}
+function switchTab(tab){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(tab).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='schedule')renderSchedule()}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 $('code').addEventListener('input',()=>{let x=classify($('code').value);$('classification').textContent='Categoria riconosciuta: '+x.cat+(x.refit?' · Rifacimento':'')+(x.lot&&!x.refit?' · Lotto '+x.lot:'');$('windowParts').classList.toggle('hidden',x.cat!=='Finestre');$('persianaParts').classList.toggle('hidden',x.cat!=='Persiane')});
 function val(id){return $(id).value.trim()}
@@ -135,9 +161,9 @@ function render(){
  $('countAll').textContent=data.length;$('countReady').textContent=data.filter(o=>o.complete&&!o.attached).length;$('countWait').textContent=data.filter(o=>!o.complete).length;
  $('empty').classList.toggle('hidden',list.length>0);
  $('orderList').innerHTML=list.map(o=>{
- let due=o.newDue||o.due;let comp=Object.entries(o.parts||{}).filter(([k,v])=>v).map(([k,v])=>({ante:'Ante',telai:'Telai',brescia:'Brescia',post:'Post-verniciatura',recupero:'Recupero'}[k]+': '+v)).join(' · ');
+ let due=o.newDue||o.due;let match=schedule.find(r=>normCode(r.code)===normCode(o.code));let comp=Object.entries(o.parts||{}).filter(([k,v])=>v).map(([k,v])=>({ante:'Ante',telai:'Telai',brescia:'Brescia',post:'Post-verniciatura',recupero:'Recupero'}[k]+': '+v)).join(' · ');
  let pk=(o.packages||[]).map(p=>`<div class="package">Pacco ${p.id} · ${p.qtyKnown?p.qty+' barre':'quantità non verificata'} · ${esc(p.location||'ubicazione non indicata')}</div>`).join('');
- return `<article class="card order ${o.complete?'ready':'wait'}"><div class="order-head"><div><h3>${esc(o.code)} ${o.refit?'<span class="pill blue">Rifacimento</span>':''}</h3><div class="muted">${esc(o.client||'Cliente non indicato')}</div></div><span class="pill ${o.attached?'blue':o.complete?'green':'yellow'}">${o.attached?'Agganciato':o.complete?'Pronto':'In attesa'}</span></div><div class="order-meta"><b>${esc(o.color||'Colore non indicato')}</b> · ${esc(o.category)}<br>Quantità: ${esc(o.qty||'Non indicata')}<br>Scadenza: ${dateFmt(due)} ${o.newDue&&o.due?`<span class="muted">(originaria ${dateFmt(o.due)})</span>`:''}${comp?'<br>'+esc(comp):''}<br>Pacchi: ${(o.packages||[]).length}</div><details><summary class="muted" style="margin-top:10px">Pacchi, ubicazioni e dettagli</summary>${pk}<div class="package">Note: ${esc(o.notes||'Nessuna')}</div><div class="actions" style="margin-top:9px"><button onclick="editOrder('${o.id}')">Modifica dati</button><button onclick="addPackage('${o.id}')">+ Pacco</button></div></details><div class="order-bottom"><label class="checkline"><input type="checkbox" ${o.attached?'checked':''} onchange="toggleAttached('${o.id}',this.checked)"> Già agganciato</label><button onclick="removeOrder('${o.id}')" style="padding:8px 10px;color:#a21c13;background:#fff0ee">Elimina</button></div></article>`;
+ return `<article class="card order ${o.complete?'ready':'wait'}"><div class="order-head"><div><h3>${esc(o.code)} ${o.refit?'<span class="pill blue">Rifacimento</span>':''}</h3><div class="muted">${esc(o.client||'Cliente non indicato')}</div></div><span class="pill ${o.attached?'blue':o.complete?'green':'yellow'}">${o.attached?'Agganciato':o.complete?'Pronto':'In attesa'}</span></div><div class="order-meta"><b>${esc(o.color||'Colore non indicato')}</b> · ${esc(o.category)}<br>Quantità: ${esc(o.qty||'Non indicata')}<br>Avanzamento: ${match?'<span class=\"pill green\">Presente in lista</span>':'<span class=\"pill yellow\">Non trovato in lista</span>'}${match?'<br>Consegna lista: '+dateFmt(match.due):''}<br>Scadenza: ${dateFmt(due)} ${o.newDue&&o.due?`<span class="muted">(originaria ${dateFmt(o.due)})</span>`:''}${comp?'<br>'+esc(comp):''}<br>Pacchi: ${(o.packages||[]).length}</div><details><summary class="muted" style="margin-top:10px">Pacchi, ubicazioni e dettagli</summary>${pk}<div class="package">Note: ${esc(o.notes||'Nessuna')}</div><div class="actions" style="margin-top:9px"><button onclick="editOrder('${o.id}')">Modifica dati</button><button onclick="addPackage('${o.id}')">+ Pacco</button></div></details><div class="order-bottom"><label class="checkline"><input type="checkbox" ${o.attached?'checked':''} onchange="toggleAttached('${o.id}',this.checked)"> Già agganciato</label><button onclick="removeOrder('${o.id}')" style="padding:8px 10px;color:#a21c13;background:#fff0ee">Elimina</button></div></article>`;
  }).join('');
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -146,9 +172,34 @@ window.toggleAttached=(id,v)=>{let o=data.find(x=>x.id===id);if(o){o.attached=v;
 window.removeOrder=id=>{if(confirm('Eliminare questo ordine?')){data=data.filter(x=>x.id!==id);persist()}};
 window.addPackage=id=>{let o=data.find(x=>x.id===id);if(!o)return;o.packages.push({id:o.packages.length+1,location:'',qty:'',qtyKnown:false});persist()};
 window.editOrder=id=>{let o=data.find(x=>x.id===id);if(!o)return;let due=prompt('Nuova scadenza effettiva (GG/MM/AAAA), lascia vuoto per non modificare:',dateFmt(o.newDue||o.due));if(due===null)return;let m=due.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(due.trim()&&!m){alert('Formato data non valido. Usa GG/MM/AAAA.');return}if(m)o.newDue=`${m[3]}-${m[2]}-${m[1]}`;let loc=prompt('Ubicazione dei pacchi (testo libero):',o.packages?.[0]?.location||'');if(loc!==null)(o.packages||[]).forEach(p=>p.location=loc);let complete=confirm('L’ordine è completo? OK = pronto, Annulla = in attesa.');o.complete=complete;persist()};
-$('export').onclick=()=>{let blob=new Blob([JSON.stringify({app:'ORDER CONTROL',version:1,exportedAt:new Date().toISOString(),orders:data},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='order-control-backup.json';a.click();URL.revokeObjectURL(a.href)};
+function normCode(v){return String(v||'').toUpperCase().replace(/\s/g,'').replace(/[-–]/g,'_')}
+function detectListType(t){const x=(t||'').toUpperCase();if(x.includes('MATERIALE DA VERNICIARE'))return 'Materiale da verniciare';if(x.includes('AVANZAMENTO DETTAGLIATO')||x.includes('RAGIONE SOCIALE CLIENTE')||x.includes('DESCRIZIONE COLORE')&&x.includes('TAXX'))return 'Avanzamento dettagliato';if(x.includes('CLIENTE / CONSEGNA / COLORE')||x.includes('DATA CONSEGNA')||x.includes('CLASSIFICATIV'))return 'Cliente / consegna / colore';return 'Tipologia non riconosciuta'}
+async function ocrFiles(files, statusEl){
+ if(!window.Tesseract){alert('Libreria OCR non caricata. Controlla la connessione e riprova.');return ''}
+ let all='';
+ for(let i=0;i<files.length;i++){
+  statusEl.textContent=`Lettura fotografia ${i+1} di ${files.length}...`;
+  try{const result=await Tesseract.recognize(files[i],'ita+eng',{logger:m=>{if(m.status==='recognizing text')statusEl.textContent=`Foto ${i+1}/${files.length}: lettura ${Math.round((m.progress||0)*100)}%`;}});const t=result.data.text||'';all+=`\n\n===== FOTO ${i+1} | ${detectListType(t)} =====\n${t}`;}
+  catch(e){statusEl.textContent='Errore durante la lettura di una fotografia.';console.error(e)}
+ }
+ statusEl.textContent='Lettura terminata. Controlla e correggi il testo riconosciuto.';return all.trim();
+}
+$('readSchedule').onclick=async()=>{let fs=[...$('schedulePhotos').files];if(!fs.length){alert('Seleziona almeno una fotografia.');return}$('ocrText').value=await ocrFiles(fs,$('ocrProgress'))};
+$('buildRows').onclick=()=>{
+ const txt=$('ocrText').value;const blocks=txt.split(/(?=\n?={3,} FOTO )/);const found=[];const re=/\b\d{6,}(?:[_\s-](?:\d+|[AB]))?\b/gi;
+ for(const block of blocks){const type=detectListType(block);for(const line of block.split(/\n+/).map(x=>x.trim()).filter(Boolean)){const ms=line.match(re);if(!ms)continue;for(const raw of ms){const code=raw.replace(/\s|-/g,'_');let row=found.find(x=>normCode(x.code)===normCode(code));if(!row){row={code,client:'',color:'',due:'',raw:line,sourceTypes:[],conflicts:[]};found.push(row)}if(!row.sourceTypes.includes(type))row.sourceTypes.push(type);if(!row.raw.includes(line))row.raw+=' | '+line;}}}
+ draftRows=found;$('reviewHint').textContent=found.length?`${found.length} codici individuati e accorpati tra le fotografie. Verifica e completa i campi:`:'Nessun codice ordine riconosciuto. Puoi aggiungere le righe manualmente.';renderDraftRows();
+};
+function renderDraftRows(){ $('scheduleRows').innerHTML=draftRows.map((r,i)=>`<div class="package"><b>Riga ${i+1}</b><div class="grid" style="margin-top:8px"><div class="field"><label>Ordine</label><input data-i="${i}" data-k="code" value="${esc(r.code)}"></div><div class="field"><label>Cliente</label><input data-i="${i}" data-k="client" value="${esc(r.client)}"></div><div class="field"><label>Colore</label><input data-i="${i}" data-k="color" value="${esc(r.color)}"></div><div class="field"><label>Consegna</label><input data-i="${i}" data-k="due" type="date" value="${esc(r.due)}"></div><div class="field full muted">OCR: ${esc(r.raw||'Riga inserita manualmente')}</div></div><button type="button" onclick="removeDraft(${i})">Rimuovi riga</button></div>`).join('');$('scheduleRows').querySelectorAll('input').forEach(el=>el.oninput=()=>{draftRows[+el.dataset.i][el.dataset.k]=el.value}) }
+window.removeDraft=i=>{draftRows.splice(i,1);renderDraftRows()};
+$('saveSchedule').onclick=()=>{const clean=draftRows.filter(r=>r.code.trim()).map(r=>({...r,code:r.code.trim(),sourceTypes:r.sourceTypes||['Inserimento manuale'],conflicts:r.conflicts||[]}));if(!clean.length){alert('Non ci sono righe con un codice ordine.');return}if(!confirm(`Integrare ${clean.length} righe nell’archivio? Gli ordini già presenti non verranno cancellati.`))return;for(const inc of clean){let ex=schedule.find(r=>normCode(r.code)===normCode(inc.code));if(!ex){schedule.push(inc);continue;}ex.sourceTypes=[...new Set([...(ex.sourceTypes||[]),...inc.sourceTypes])];ex.conflicts=ex.conflicts||[];for(const k of ['client','color','due']){const a=(ex[k]||'').trim(),b=(inc[k]||'').trim();if(!a&&b)ex[k]=b;else if(a&&b&&a.toLowerCase()!==b.toLowerCase())ex.conflicts.push({field:k,old:a,new:b});}ex.raw=[ex.raw,inc.raw].filter(Boolean).join(' | ');}saveScheduleData();alert('Archivio integrato: i codici ripetuti non sono stati duplicati.');};
+$('addManualRow').onclick=()=>{draftRows.push({code:'',client:'',color:'',due:'',raw:'Riga inserita manualmente'});renderDraftRows()};
+$('clearSchedule').onclick=()=>{draftRows=[];$('ocrText').value='';$('scheduleRows').innerHTML='';$('reviewHint').textContent='Bozza svuotata.'};
+function renderSchedule(){ $('savedSchedule').innerHTML=schedule.length?`<b>${schedule.length} ordini unici in archivio</b><br>`+schedule.map(r=>`${esc(r.code)} · ${esc(r.client||'Cliente non indicato')} · ${esc(r.color||'Colore non indicato')} · ${dateFmt(r.due)}<br><span class=\"muted\">Fonti: ${esc((r.sourceTypes||['Precedente']).join(' · '))}${(r.conflicts||[]).length?' · ATTENZIONE: '+r.conflicts.length+' conflitti':''}</span>`).join('<br><br>'):'Nessuna lista salvata.' }
+$('readLabel').onclick=async()=>{let fs=[...$('labelPhotos').files];if(!fs.length){alert('Seleziona una fotografia dell’etichetta.');return}let txt=await ocrFiles(fs,$('labelStatus'));let m=txt.match(/\b\d{6,}(?:[_\s-](?:\d+|[AB]))?\b/);if(m&&!val('code'))$('code').value=m[0].replace(/\s|-/g,'_');let ral=txt.match(/\b(?:RAL\s*)?\d{4}\b/i);if(ral&&!val('color'))$('color').value=ral[0].toUpperCase();$('code').dispatchEvent(new Event('input'));$('labelStatus').textContent='Testo letto. Codice e colore proposti se riconosciuti: verifica i campi.';alert('OCR completato. Controlla e correggi codice, colore e quantità prima di salvare.');};
+$('export').onclick=()=>{let blob=new Blob([JSON.stringify({app:'ORDER CONTROL',version:3,exportedAt:new Date().toISOString(),orders:data,schedule},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='order-control-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('importBtn').onclick=()=>$('importFile').click();
-$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());let incoming=Array.isArray(obj)?obj:obj.orders;if(!Array.isArray(incoming))throw Error();if(confirm('Importare '+incoming.length+' ordini? I dati attuali verranno sostituiti.')){data=incoming;persist();alert('Backup importato.')}}catch(err){alert('File di backup non valido.')}e.target.value=''};
-render();
+$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());let incoming=Array.isArray(obj)?obj:obj.orders;if(!Array.isArray(incoming))throw Error();if(confirm('Importare '+incoming.length+' ordini? I dati attuali verranno sostituiti.')){data=incoming;if(!Array.isArray(obj)&&Array.isArray(obj.schedule))schedule=obj.schedule;persist();saveScheduleData();alert('Backup importato.')}}catch(err){alert('File di backup non valido.')}e.target.value=''};
+render();renderSchedule();
 </script>
 </body></html>
