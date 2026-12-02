@@ -34,7 +34,7 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 </style>
 </head>
 <body>
-<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Prototipo personale · archivio locale</small></div><span class="pill" style="background:#263653;color:#dce6fa">MVP 0.3</span></div></header>
+<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Prototipo personale · archivio locale</small></div><span class="pill" style="background:#263653;color:#dce6fa">MVP 0.4</span></div></header>
 <main>
 <div class="tabs">
 <button class="active" data-tab="orders">Ordini</button>
@@ -104,7 +104,7 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 <button class="primary" id="readSchedule" style="width:100%">Leggi fotografie</button>
 <div id="ocrProgress" class="muted" style="margin-top:9px"></div>
 <div class="field" style="margin-top:12px"><label>Testo riconosciuto (modificabile)</label><textarea id="ocrText" rows="7" placeholder="Qui comparirà il testo letto dalle fotografie..."></textarea></div>
-<div class="notice">Le tre tipologie vengono riconosciute dalle intestazioni. L’OCR propone i codici, ma non certifica l’estrazione delle colonne: verifica ogni dato prima di confermare.</div>
+<div class="notice">Il motore prova anche a correggere l’orientamento della foto e ricostruisce le righe usando le coordinate delle parole. Le colonne sono proposte automaticamente ma vanno sempre verificate.</div>
 <div class="actions"><button id="buildRows" style="flex:2">Prepara righe da confermare</button><button id="addManualRow" style="flex:1">+ Riga manuale</button></div>
 </div>
 <div class="card" id="scheduleReview">
@@ -174,30 +174,95 @@ window.addPackage=id=>{let o=data.find(x=>x.id===id);if(!o)return;o.packages.pus
 window.editOrder=id=>{let o=data.find(x=>x.id===id);if(!o)return;let due=prompt('Nuova scadenza effettiva (GG/MM/AAAA), lascia vuoto per non modificare:',dateFmt(o.newDue||o.due));if(due===null)return;let m=due.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(due.trim()&&!m){alert('Formato data non valido. Usa GG/MM/AAAA.');return}if(m)o.newDue=`${m[3]}-${m[2]}-${m[1]}`;let loc=prompt('Ubicazione dei pacchi (testo libero):',o.packages?.[0]?.location||'');if(loc!==null)(o.packages||[]).forEach(p=>p.location=loc);let complete=confirm('L’ordine è completo? OK = pronto, Annulla = in attesa.');o.complete=complete;persist()};
 function normCode(v){return String(v||'').toUpperCase().replace(/\s/g,'').replace(/[-–]/g,'_')}
 function detectListType(t){const x=(t||'').toUpperCase();if(x.includes('MATERIALE DA VERNICIARE'))return 'Materiale da verniciare';if(x.includes('AVANZAMENTO DETTAGLIATO')||x.includes('RAGIONE SOCIALE CLIENTE')||x.includes('DESCRIZIONE COLORE')&&x.includes('TAXX'))return 'Avanzamento dettagliato';if(x.includes('CLIENTE / CONSEGNA / COLORE')||x.includes('DATA CONSEGNA')||x.includes('CLASSIFICATIV'))return 'Cliente / consegna / colore';return 'Tipologia non riconosciuta'}
-async function ocrFiles(files, statusEl){
- if(!window.Tesseract){alert('Libreria OCR non caricata. Controlla la connessione e riprova.');return ''}
- let all='';
- for(let i=0;i<files.length;i++){
-  statusEl.textContent=`Lettura fotografia ${i+1} di ${files.length}...`;
-  try{const result=await Tesseract.recognize(files[i],'ita+eng',{logger:m=>{if(m.status==='recognizing text')statusEl.textContent=`Foto ${i+1}/${files.length}: lettura ${Math.round((m.progress||0)*100)}%`;}});const t=result.data.text||'';all+=`\n\n===== FOTO ${i+1} | ${detectListType(t)} =====\n${t}`;}
-  catch(e){statusEl.textContent='Errore durante la lettura di una fotografia.';console.error(e)}
+
+function normalizeOCR(s){return String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[|]/g,'I')}
+function detectListType(t){
+ const x=normalizeOCR(t);
+ if(x.includes('MATERIALE DA VERNICIARE'))return 'Materiale da verniciare';
+ if(x.includes('RAGIONE SOCIALE CLIENTE')||x.includes('DESCRIZIONE COLORE')||x.includes('TAXX'))return 'Avanzamento dettagliato';
+ if(x.includes('DATA CONSEGNA')||x.includes('CLASSIFICATIV')||x.includes('NUMERO O')&&x.includes('COLORE'))return 'Cliente / consegna / colore';
+ return 'Tipologia non riconosciuta';
+}
+function rotateImage(file,deg){
+ return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const swap=deg%180!==0,w=swap?img.height:img.width,h=swap?img.width:img.height,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.translate(w/2,h/2);x.rotate(deg*Math.PI/180);x.drawImage(img,-img.width/2,-img.height/2);URL.revokeObjectURL(url);c.toBlob(b=>b?resolve(b):reject(Error('Immagine non elaborabile')),'image/jpeg',.92)};img.onerror=reject;img.src=url});
+}
+function groupOCRWords(words){
+ const valid=(words||[]).filter(w=>w.text&&w.bbox&&w.confidence>15).map(w=>({...w,cx:(w.bbox.x0+w.bbox.x1)/2,cy:(w.bbox.y0+w.bbox.y1)/2}));
+ valid.sort((a,b)=>a.cy-b.cy);const lines=[];
+ for(const w of valid){let line=lines.find(l=>Math.abs(l.cy-w.cy)<Math.max(10,(w.bbox.y1-w.bbox.y0)*.55));if(!line){line={cy:w.cy,words:[]};lines.push(line)}line.words.push(w);line.cy=line.words.reduce((a,z)=>a+z.cy,0)/line.words.length}
+ return lines.map(l=>{l.words.sort((a,b)=>a.cx-b.cx);return l});
+}
+function rowFromLine(line,type,width){
+ const ws=line.words,txt=ws.map(w=>w.text).join(' '),norm=normalizeOCR(txt);
+ const codeWord=ws.find(w=>/^\d{6,}(?:[_-]?[0-9AB])?$/.test(w.text.replace(/[.,]/g,'')));
+ if(!codeWord)return null;
+ const code=codeWord.text.replace(/[.,]/g,'').replace(/[-\s]/g,'_');
+ const dateWord=ws.find(w=>/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}/.test(w.text));
+ const ral=ws.find(w=>/^(?:RAL)?\d{4}$/i.test(w.text));
+ const result={code,client:'',color:ral?ral.text.toUpperCase():'',due:'',raw:txt,sourceTypes:[type],conflicts:[],profile:'',quantity:'',bars:''};
+ if(dateWord){const m=dateWord.text.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(m){let y=m[3].length===2?'20'+m[3]:m[3];result.due=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}}
+ // The text immediately before the order code is usually the customer in detailed/summary lists.
+ const idx=ws.indexOf(codeWord);
+ if(idx>0)result.client=ws.slice(0,idx).map(w=>w.text).join(' ').replace(/^[|:]+|[|:]+$/g,'').trim();
+ const colorIdx=ral?ws.indexOf(ral):-1;
+ if(colorIdx>=0)result.color=ws.slice(colorIdx).map(w=>w.text).join(' ').trim();
+ else if(type==='Avanzamento dettagliato'){
+   const last=ws.filter(w=>w.cx/width>.68).map(w=>w.text);
+   if(last.length)result.color=last.join(' ').trim();
  }
- statusEl.textContent='Lettura terminata. Controlla e correggi il testo riconosciuto.';return all.trim();
+ if(type==='Materiale da verniciare'){
+   result.profile=ws.filter(w=>w.cx/width<.32).map(w=>w.text).join(' ').trim();
+   result.quantity=ws.filter(w=>w.cx/width>.65).map(w=>w.text).join(' ').trim();
+ }
+ return result;
+}
+async function ocrFiles(files,statusEl){
+ if(!window.Tesseract){alert('Libreria OCR non caricata. Controlla la connessione e riprova.');return ''}
+ let all='', extracted=[];
+ for(let i=0;i<files.length;i++){
+  statusEl.textContent=`Analisi fotografia ${i+1} di ${files.length}...`;
+  let best=null;
+  // Prova orientamenti diversi: alcune liste vengono fotografate capovolte.
+  for(const deg of [0,180,90,270]){
+   try{
+    const img=deg===0?files[i]:await rotateImage(files[i],deg);
+    const result=await Tesseract.recognize(img,'ita+eng',{logger:m=>{if(m.status==='recognizing text')statusEl.textContent=`Foto ${i+1}/${files.length}: OCR ${Math.round((m.progress||0)*100)}%`;},});
+    const text=result.data.text||'',type=detectListType(text),score=(type!=='Tipologia non riconosciuta'?100:0)+(text.match(/\b\d{6,}\b/g)||[]).length*2+(text.match(/RAL|CONSEGNA|CLIENTE|VERNICIARE/gi)||[]).length*3;
+    if(!best||score>best.score)best={score,result,text,type,deg};
+    if(type!=='Tipologia non riconosciuta'&&score>120)break;
+   }catch(e){console.error(e)}
+  }
+  if(best){
+   const lines=groupOCRWords(best.result.data.words||[]);
+   for(const line of lines){const row=rowFromLine(line,best.type,best.result.data.image?.width||best.result.data.width||1000);if(row)extracted.push(row)}
+   all+=`\n\n===== FOTO ${i+1} | ${best.type} | rotazione ${best.deg}° =====\n${best.text}`;
+  }
+ }
+ window.lastOCRRows=extracted;
+ statusEl.textContent=`Lettura terminata: ${extracted.length} righe candidate. Verifica le colonne prima di salvare.`;
+ return all.trim();
 }
 $('readSchedule').onclick=async()=>{let fs=[...$('schedulePhotos').files];if(!fs.length){alert('Seleziona almeno una fotografia.');return}$('ocrText').value=await ocrFiles(fs,$('ocrProgress'))};
 $('buildRows').onclick=()=>{
- const txt=$('ocrText').value;const blocks=txt.split(/(?=\n?={3,} FOTO )/);const found=[];const re=/\b\d{6,}(?:[_\s-](?:\d+|[AB]))?\b/gi;
- for(const block of blocks){const type=detectListType(block);for(const line of block.split(/\n+/).map(x=>x.trim()).filter(Boolean)){const ms=line.match(re);if(!ms)continue;for(const raw of ms){const code=raw.replace(/\s|-/g,'_');let row=found.find(x=>normCode(x.code)===normCode(code));if(!row){row={code,client:'',color:'',due:'',raw:line,sourceTypes:[],conflicts:[]};found.push(row)}if(!row.sourceTypes.includes(type))row.sourceTypes.push(type);if(!row.raw.includes(line))row.raw+=' | '+line;}}}
- draftRows=found;$('reviewHint').textContent=found.length?`${found.length} codici individuati e accorpati tra le fotografie. Verifica e completa i campi:`:'Nessun codice ordine riconosciuto. Puoi aggiungere le righe manualmente.';renderDraftRows();
+ const byCode=new Map();
+ (window.lastOCRRows||[]).forEach(r=>{
+  const k=normCode(r.code);if(!byCode.has(k)){byCode.set(k,{...r,sourceTypes:[...(r.sourceTypes||[])]});return}
+  const x=byCode.get(k);x.sourceTypes=[...new Set([...x.sourceTypes,...(r.sourceTypes||[])])];
+  for(const f of ['client','color','due','profile','quantity','bars']){if(!x[f]&&r[f])x[f]=r[f];else if(x[f]&&r[f]&&x[f].toLowerCase()!==r[f].toLowerCase())x.conflicts.push({field:f,old:x[f],new:r[f]})}
+  x.raw+=' | '+r.raw;
+ });
+ draftRows=[...byCode.values()];
+ $('reviewHint').textContent=draftRows.length?`${draftRows.length} ordini candidati ricostruiti dalle coordinate delle parole. I campi restano modificabili: verifica soprattutto cliente, colore e consegna.`:'Nessun ordine candidato ricostruito. Puoi aggiungere le righe manualmente.';
+ renderDraftRows();
 };
-function renderDraftRows(){ $('scheduleRows').innerHTML=draftRows.map((r,i)=>`<div class="package"><b>Riga ${i+1}</b><div class="grid" style="margin-top:8px"><div class="field"><label>Ordine</label><input data-i="${i}" data-k="code" value="${esc(r.code)}"></div><div class="field"><label>Cliente</label><input data-i="${i}" data-k="client" value="${esc(r.client)}"></div><div class="field"><label>Colore</label><input data-i="${i}" data-k="color" value="${esc(r.color)}"></div><div class="field"><label>Consegna</label><input data-i="${i}" data-k="due" type="date" value="${esc(r.due)}"></div><div class="field full muted">OCR: ${esc(r.raw||'Riga inserita manualmente')}</div></div><button type="button" onclick="removeDraft(${i})">Rimuovi riga</button></div>`).join('');$('scheduleRows').querySelectorAll('input').forEach(el=>el.oninput=()=>{draftRows[+el.dataset.i][el.dataset.k]=el.value}) }
+function renderDraftRows(){ $('scheduleRows').innerHTML=draftRows.map((r,i)=>`<div class="package"><b>Riga ${i+1}</b><div class="grid" style="margin-top:8px"><div class="field"><label>Ordine / lotto</label><input data-i="${i}" data-k="code" value="${esc(r.code)}"></div><div class="field"><label>Cliente</label><input data-i="${i}" data-k="client" value="${esc(r.client)}"></div><div class="field"><label>Colore</label><input data-i="${i}" data-k="color" value="${esc(r.color)}"></div><div class="field"><label>Consegna</label><input data-i="${i}" data-k="due" type="date" value="${esc(r.due)}"></div><div class="field"><label>Profilo / materiale</label><input data-i="${i}" data-k="profile" value="${esc(r.profile||'')}"></div><div class="field"><label>Quantità / barre</label><input data-i="${i}" data-k="quantity" value="${esc(r.quantity||r.bars||'')}"></div><div class="field full muted">Fonte: ${esc((r.sourceTypes||[]).join(' · '))}<br>Testo OCR: ${esc(r.raw||'Riga inserita manualmente')}${(r.conflicts||[]).length?'<br><b>Conflitti rilevati: '+r.conflicts.length+'</b>':''}</div></div><button type="button" onclick="removeDraft(${i})">Rimuovi riga</button></div>`).join('');$('scheduleRows').querySelectorAll('input').forEach(el=>el.oninput=()=>{draftRows[+el.dataset.i][el.dataset.k]=el.value}) }
 window.removeDraft=i=>{draftRows.splice(i,1);renderDraftRows()};
-$('saveSchedule').onclick=()=>{const clean=draftRows.filter(r=>r.code.trim()).map(r=>({...r,code:r.code.trim(),sourceTypes:r.sourceTypes||['Inserimento manuale'],conflicts:r.conflicts||[]}));if(!clean.length){alert('Non ci sono righe con un codice ordine.');return}if(!confirm(`Integrare ${clean.length} righe nell’archivio? Gli ordini già presenti non verranno cancellati.`))return;for(const inc of clean){let ex=schedule.find(r=>normCode(r.code)===normCode(inc.code));if(!ex){schedule.push(inc);continue;}ex.sourceTypes=[...new Set([...(ex.sourceTypes||[]),...inc.sourceTypes])];ex.conflicts=ex.conflicts||[];for(const k of ['client','color','due']){const a=(ex[k]||'').trim(),b=(inc[k]||'').trim();if(!a&&b)ex[k]=b;else if(a&&b&&a.toLowerCase()!==b.toLowerCase())ex.conflicts.push({field:k,old:a,new:b});}ex.raw=[ex.raw,inc.raw].filter(Boolean).join(' | ');}saveScheduleData();alert('Archivio integrato: i codici ripetuti non sono stati duplicati.');};
+$('saveSchedule').onclick=()=>{const clean=draftRows.filter(r=>r.code.trim()).map(r=>({...r,code:r.code.trim(),sourceTypes:r.sourceTypes||['Inserimento manuale'],conflicts:r.conflicts||[]}));if(!clean.length){alert('Non ci sono righe con un codice ordine.');return}if(!confirm(`Integrare ${clean.length} righe nell’archivio? Gli ordini già presenti non verranno cancellati.`))return;for(const inc of clean){let ex=schedule.find(r=>normCode(r.code)===normCode(inc.code));if(!ex){schedule.push(inc);continue;}ex.sourceTypes=[...new Set([...(ex.sourceTypes||[]),...inc.sourceTypes])];ex.conflicts=ex.conflicts||[];for(const k of ['client','color','due','profile','quantity']){const a=(ex[k]||'').trim(),b=(inc[k]||'').trim();if(!a&&b)ex[k]=b;else if(a&&b&&a.toLowerCase()!==b.toLowerCase())ex.conflicts.push({field:k,old:a,new:b});}ex.raw=[ex.raw,inc.raw].filter(Boolean).join(' | ');}saveScheduleData();alert('Archivio integrato: i codici ripetuti non sono stati duplicati.');};
 $('addManualRow').onclick=()=>{draftRows.push({code:'',client:'',color:'',due:'',raw:'Riga inserita manualmente'});renderDraftRows()};
 $('clearSchedule').onclick=()=>{draftRows=[];$('ocrText').value='';$('scheduleRows').innerHTML='';$('reviewHint').textContent='Bozza svuotata.'};
 function renderSchedule(){ $('savedSchedule').innerHTML=schedule.length?`<b>${schedule.length} ordini unici in archivio</b><br>`+schedule.map(r=>`${esc(r.code)} · ${esc(r.client||'Cliente non indicato')} · ${esc(r.color||'Colore non indicato')} · ${dateFmt(r.due)}<br><span class=\"muted\">Fonti: ${esc((r.sourceTypes||['Precedente']).join(' · '))}${(r.conflicts||[]).length?' · ATTENZIONE: '+r.conflicts.length+' conflitti':''}</span>`).join('<br><br>'):'Nessuna lista salvata.' }
 $('readLabel').onclick=async()=>{let fs=[...$('labelPhotos').files];if(!fs.length){alert('Seleziona una fotografia dell’etichetta.');return}let txt=await ocrFiles(fs,$('labelStatus'));let m=txt.match(/\b\d{6,}(?:[_\s-](?:\d+|[AB]))?\b/);if(m&&!val('code'))$('code').value=m[0].replace(/\s|-/g,'_');let ral=txt.match(/\b(?:RAL\s*)?\d{4}\b/i);if(ral&&!val('color'))$('color').value=ral[0].toUpperCase();$('code').dispatchEvent(new Event('input'));$('labelStatus').textContent='Testo letto. Codice e colore proposti se riconosciuti: verifica i campi.';alert('OCR completato. Controlla e correggi codice, colore e quantità prima di salvare.');};
-$('export').onclick=()=>{let blob=new Blob([JSON.stringify({app:'ORDER CONTROL',version:3,exportedAt:new Date().toISOString(),orders:data,schedule},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='order-control-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('export').onclick=()=>{let blob=new Blob([JSON.stringify({app:'ORDER CONTROL',version:4,exportedAt:new Date().toISOString(),orders:data,schedule},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='order-control-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('importBtn').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());let incoming=Array.isArray(obj)?obj:obj.orders;if(!Array.isArray(incoming))throw Error();if(confirm('Importare '+incoming.length+' ordini? I dati attuali verranno sostituiti.')){data=incoming;if(!Array.isArray(obj)&&Array.isArray(obj.schedule))schedule=obj.schedule;persist();saveScheduleData();alert('Backup importato.')}}catch(err){alert('File di backup non valido.')}e.target.value=''};
 render();renderSchedule();
