@@ -34,7 +34,7 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 </style>
 </head>
 <body>
-<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Prototipo personale · archivio locale</small></div><span class="pill" style="background:#263653;color:#dce6fa">MVP 0.4</span></div></header>
+<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Prototipo personale · archivio locale</small></div><span class="pill" style="background:#263653;color:#dce6fa">MVP 0.5</span></div></header>
 <main>
 <div class="tabs">
 <button class="active" data-tab="orders">Ordini</button>
@@ -98,20 +98,26 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 
 <section id="schedule" class="hidden">
 <div class="card">
-<h2>Importazione liste di lavoro</h2>
-<p class="muted">Carica una o più fotografie, anche di tipologie diverse. Le liste possono contenere gli stessi ordini: l’app li unirà usando il codice completo, mantenendo la provenienza e segnalando i conflitti.</p>
-<div class="field"><label>Fotografie lista (puoi selezionarne più di una)</label><input id="schedulePhotos" type="file" accept="image/*" capture="environment" multiple></div>
-<button class="primary" id="readSchedule" style="width:100%">Leggi fotografie</button>
-<div id="ocrProgress" class="muted" style="margin-top:9px"></div>
-<div class="field" style="margin-top:12px"><label>Testo riconosciuto (modificabile)</label><textarea id="ocrText" rows="7" placeholder="Qui comparirà il testo letto dalle fotografie..."></textarea></div>
-<div class="notice">Il motore prova anche a correggere l’orientamento della foto e ricostruisce le righe usando le coordinate delle parole. Le colonne sono proposte automaticamente ma vanno sempre verificate.</div>
-<div class="actions"><button id="buildRows" style="flex:2">Prepara righe da confermare</button><button id="addManualRow" style="flex:1">+ Riga manuale</button></div>
+<h2>Avanzamento</h2>
+<p class="muted">Inserisci rapidamente gli ordini presenti nelle liste. Il confronto ignora il lotto per trovare il codice principale, ma mostra sempre i lotti candidati.</p>
+<div class="grid">
+<div class="field"><label>Numero ordine (anche senza lotto)</label><input id="manualSchCode" placeholder="917962"></div>
+<div class="field"><label>Cliente</label><input id="manualSchClient" placeholder="Cliente"></div>
+<div class="field"><label>Colore</label><input id="manualSchColor" placeholder="RAL 9010"></div>
+<div class="field"><label>Consegna</label><input id="manualSchDue" type="date"></div>
+<div class="field full"><label>Profilo / materiale (facoltativo)</label><input id="manualSchProfile" placeholder="Descrizione profilo"></div>
 </div>
-<div class="card" id="scheduleReview">
-<h2>Righe da confermare</h2><div class="muted" id="reviewHint">Nessuna riga preparata.</div><div id="scheduleRows"></div>
-<div class="actions" style="margin-top:10px"><button class="primary" id="saveSchedule">Salva lista confermata</button><button id="clearSchedule">Svuota bozza</button></div>
+<button class="primary" id="addManualSchedule" style="width:100%">+ Aggiungi all'avanzamento</button>
+<div class="field" style="margin-top:14px"><label>Oppure importa fotografie (sperimentale)</label><input id="schedulePhotos" type="file" accept="image/*" capture="environment" multiple></div>
+<button id="readSchedule" style="width:100%">Leggi fotografie</button><div id="ocrProgress" class="muted" style="margin-top:8px"></div>
+<div class="field" style="margin-top:10px"><label>Testo riconosciuto</label><textarea id="ocrText" rows="4" placeholder="Testo OCR... "></textarea></div>
+<div class="actions"><button id="buildRows">Prepara righe</button><button id="addManualRow">+ Riga bozza</button></div>
 </div>
-<div class="card"><h2>Archivio ordini da liste</h2><div id="savedSchedule" class="muted">Nessuna lista salvata.</div></div>
+<div class="card"><h2>Ordini in avanzamento</h2>
+<div class="actions"><button class="active" id="filterActive">Da gestire</button><button id="filterAll">Tutti</button><button id="filterDone">Agganciati</button></div>
+<div class="muted" id="scheduleSummary" style="margin:9px 0"></div><div id="scheduleTable"></div>
+</div>
+<div class="card" id="scheduleReview"><h2>Verifica importazione foto</h2><div class="muted" id="reviewHint">Nessuna riga preparata.</div><div id="scheduleRows"></div><div class="actions" style="margin-top:10px"><button class="primary" id="saveSchedule">Integra righe confermate</button><button id="clearSchedule">Svuota bozza</button></div></div>
 </section>
 
 <section id="backup" class="hidden">
@@ -136,7 +142,7 @@ function loadSchedule(){try{return JSON.parse(localStorage.getItem(SCHEDULE_KEY)
 function saveScheduleData(){localStorage.setItem(SCHEDULE_KEY,JSON.stringify(schedule));renderSchedule()}
 
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
-function persist(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function persist(){localStorage.setItem(KEY,JSON.stringify(data));render();if(typeof renderSchedule==='function' && $('scheduleTable'))renderSchedule()}
 function classify(code){let n=(code||'').trim();let base=n.split('_')[0];let suffix=n.includes('_')?n.split('_').pop().toUpperCase():'';let cat=base.startsWith('2')?'Barre gocciolatoi':base.startsWith('5')?'Persiane':base.startsWith('9')?'Finestre':'Da classificare';return {cat,refit:['A','B'].includes(suffix),lot:['A','B'].includes(suffix)?'':suffix}}
 function $(id){return document.getElementById(id)}
 function switchTab(tab){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(tab).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='schedule')renderSchedule()}
@@ -163,7 +169,7 @@ function render(){
  $('orderList').innerHTML=list.map(o=>{
  let due=o.newDue||o.due;let match=schedule.find(r=>normCode(r.code)===normCode(o.code));let comp=Object.entries(o.parts||{}).filter(([k,v])=>v).map(([k,v])=>({ante:'Ante',telai:'Telai',brescia:'Brescia',post:'Post-verniciatura',recupero:'Recupero'}[k]+': '+v)).join(' · ');
  let pk=(o.packages||[]).map(p=>`<div class="package">Pacco ${p.id} · ${p.qtyKnown?p.qty+' barre':'quantità non verificata'} · ${esc(p.location||'ubicazione non indicata')}</div>`).join('');
- return `<article class="card order ${o.complete?'ready':'wait'}"><div class="order-head"><div><h3>${esc(o.code)} ${o.refit?'<span class="pill blue">Rifacimento</span>':''}</h3><div class="muted">${esc(o.client||'Cliente non indicato')}</div></div><span class="pill ${o.attached?'blue':o.complete?'green':'yellow'}">${o.attached?'Agganciato':o.complete?'Pronto':'In attesa'}</span></div><div class="order-meta"><b>${esc(o.color||'Colore non indicato')}</b> · ${esc(o.category)}<br>Quantità: ${esc(o.qty||'Non indicata')}<br>Avanzamento: ${match?'<span class=\"pill green\">Presente in lista</span>':'<span class=\"pill yellow\">Non trovato in lista</span>'}${match?'<br>Consegna lista: '+dateFmt(match.due):''}<br>Scadenza: ${dateFmt(due)} ${o.newDue&&o.due?`<span class="muted">(originaria ${dateFmt(o.due)})</span>`:''}${comp?'<br>'+esc(comp):''}<br>Pacchi: ${(o.packages||[]).length}</div><details><summary class="muted" style="margin-top:10px">Pacchi, ubicazioni e dettagli</summary>${pk}<div class="package">Note: ${esc(o.notes||'Nessuna')}</div><div class="actions" style="margin-top:9px"><button onclick="editOrder('${o.id}')">Modifica dati</button><button onclick="addPackage('${o.id}')">+ Pacco</button></div></details><div class="order-bottom"><label class="checkline"><input type="checkbox" ${o.attached?'checked':''} onchange="toggleAttached('${o.id}',this.checked)"> Già agganciato</label><button onclick="removeOrder('${o.id}')" style="padding:8px 10px;color:#a21c13;background:#fff0ee">Elimina</button></div></article>`;
+ return `<article id="order-${esc(o.id)}" class="card order ${o.complete?'ready':'wait'}"><div class="order-head"><div><h3>${esc(o.code)} ${o.refit?'<span class="pill blue">Rifacimento</span>':''}</h3><div class="muted">${esc(o.client||'Cliente non indicato')}</div></div><span class="pill ${o.attached?'blue':o.complete?'green':'yellow'}">${o.attached?'Agganciato':o.complete?'Pronto':'In attesa'}</span></div><div class="order-meta"><b>${esc(o.color||'Colore non indicato')}</b> · ${esc(o.category)}<br>Quantità: ${esc(o.qty||'Non indicata')}<br>Avanzamento: ${match?'<span class=\"pill green\">Presente in lista</span>':'<span class=\"pill yellow\">Non trovato in lista</span>'}${match?'<br>Consegna lista: '+dateFmt(match.due):''}<br>Scadenza: ${dateFmt(due)} ${o.newDue&&o.due?`<span class="muted">(originaria ${dateFmt(o.due)})</span>`:''}${comp?'<br>'+esc(comp):''}<br>Pacchi: ${(o.packages||[]).length}</div><details><summary class="muted" style="margin-top:10px">Pacchi, ubicazioni e dettagli</summary>${pk}<div class="package">Note: ${esc(o.notes||'Nessuna')}</div><div class="actions" style="margin-top:9px"><button onclick="editOrder('${o.id}')">Modifica dati</button><button onclick="addPackage('${o.id}')">+ Pacco</button></div></details><div class="order-bottom"><label class="checkline"><input type="checkbox" ${o.attached?'checked':''} onchange="toggleAttached('${o.id}',this.checked)"> Già agganciato</label><button onclick="removeOrder('${o.id}')" style="padding:8px 10px;color:#a21c13;background:#fff0ee">Elimina</button></div></article>`;
  }).join('');
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -260,9 +266,24 @@ window.removeDraft=i=>{draftRows.splice(i,1);renderDraftRows()};
 $('saveSchedule').onclick=()=>{const clean=draftRows.filter(r=>r.code.trim()).map(r=>({...r,code:r.code.trim(),sourceTypes:r.sourceTypes||['Inserimento manuale'],conflicts:r.conflicts||[]}));if(!clean.length){alert('Non ci sono righe con un codice ordine.');return}if(!confirm(`Integrare ${clean.length} righe nell’archivio? Gli ordini già presenti non verranno cancellati.`))return;for(const inc of clean){let ex=schedule.find(r=>normCode(r.code)===normCode(inc.code));if(!ex){schedule.push(inc);continue;}ex.sourceTypes=[...new Set([...(ex.sourceTypes||[]),...inc.sourceTypes])];ex.conflicts=ex.conflicts||[];for(const k of ['client','color','due','profile','quantity']){const a=(ex[k]||'').trim(),b=(inc[k]||'').trim();if(!a&&b)ex[k]=b;else if(a&&b&&a.toLowerCase()!==b.toLowerCase())ex.conflicts.push({field:k,old:a,new:b});}ex.raw=[ex.raw,inc.raw].filter(Boolean).join(' | ');}saveScheduleData();alert('Archivio integrato: i codici ripetuti non sono stati duplicati.');};
 $('addManualRow').onclick=()=>{draftRows.push({code:'',client:'',color:'',due:'',raw:'Riga inserita manualmente'});renderDraftRows()};
 $('clearSchedule').onclick=()=>{draftRows=[];$('ocrText').value='';$('scheduleRows').innerHTML='';$('reviewHint').textContent='Bozza svuotata.'};
-function renderSchedule(){ $('savedSchedule').innerHTML=schedule.length?`<b>${schedule.length} ordini unici in archivio</b><br>`+schedule.map(r=>`${esc(r.code)} · ${esc(r.client||'Cliente non indicato')} · ${esc(r.color||'Colore non indicato')} · ${dateFmt(r.due)}<br><span class=\"muted\">Fonti: ${esc((r.sourceTypes||['Precedente']).join(' · '))}${(r.conflicts||[]).length?' · ATTENZIONE: '+r.conflicts.length+' conflitti':''}</span>`).join('<br><br>'):'Nessuna lista salvata.' }
+let scheduleFilter='active';
+function baseCode(v){return normCode(v).split('_')[0].replace(/[^A-Z0-9]/g,'')}
+function findOrdersForSchedule(r){const b=baseCode(r.code);return data.filter(o=>baseCode(o.code)===b)}
+function renderSchedule(){
+ const active=schedule.filter(r=>!findOrdersForSchedule(r).some(o=>o.attached));
+ const done=schedule.filter(r=>findOrdersForSchedule(r).some(o=>o.attached));
+ const shown=scheduleFilter==='all'?schedule:scheduleFilter==='done'?done:active;
+ $('scheduleSummary').textContent=`${schedule.length} righe in archivio · ${active.length} da gestire · ${done.length} già agganciate`;
+ $('scheduleTable').innerHTML=shown.length?shown.map((r,i)=>{const matches=findOrdersForSchedule(r);const attached=matches.some(o=>o.attached);const unique=matches.length===1;const state=attached?'Agganciato':matches.length?'Registrato · apri ordine':'Non registrato';const candidate=matches.map(o=>o.code).join(', ');return `<div class="package" style="margin:8px 0;padding:12px"><div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start"><div><button style="padding:0;background:none;color:var(--blue);text-align:left;font-weight:800" onclick="openScheduleOrder('${esc(r.code)}')">${esc(r.code)}</button><div class="muted">${esc(r.client||'Cliente non indicato')} · ${esc(r.color||'Colore non indicato')}</div><div class="muted">Consegna: ${dateFmt(r.due)}${r.profile?' · '+esc(r.profile):''}</div></div><span class="pill ${attached?'blue':matches.length?'green':'yellow'}">${state}</span></div>${matches.length?`<div class="muted" style="margin-top:7px">Corrispondenza codice base: ${esc(candidate)}${matches.length>1?' · più lotti trovati':''}</div>`:'<div class="muted" style="margin-top:7px">Nessun ordine registrato con questo codice base</div>'}<div class="actions" style="margin-top:8px"><button onclick="editScheduleRow(${schedule.indexOf(r)})">Modifica</button><button onclick="deleteScheduleRow(${schedule.indexOf(r)})" style="color:#a21c13">Elimina riga</button>${matches.length?`<button onclick="openScheduleOrder('${esc(r.code)}')">Apri ordine</button>`:''}</div></div>`}).join(''):'<p class="muted">Nessuna riga in questa vista.</p>';
+}
+window.openScheduleOrder=code=>{const matches=findOrdersForSchedule({code});if(!matches.length){$('code').value=code;switchTab('new');$('code').dispatchEvent(new Event('input'));return}if(matches.length===1){switchTab('orders');setTimeout(()=>{const el=document.getElementById('order-'+matches[0].id);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});},80);return}const choice=prompt('Sono presenti più lotti: '+matches.map((o,i)=>`${i+1}) ${o.code}`).join(' | ')+'\nScrivi il numero del lotto da aprire:');const n=Number(choice)-1;if(matches[n]){switchTab('orders');setTimeout(()=>document.getElementById('order-'+matches[n].id)?.scrollIntoView({behavior:'smooth',block:'center'}),80)}};
+window.deleteScheduleRow=i=>{if(!confirm('Eliminare questa riga dall’avanzamento? Gli ordini registrati non verranno eliminati.'))return;schedule.splice(i,1);saveScheduleData()};
+window.editScheduleRow=i=>{const r=schedule[i];if(!r)return;const code=prompt('Codice ordine:',r.code);if(code===null)return;const client=prompt('Cliente:',r.client||'');if(client===null)return;const color=prompt('Colore:',r.color||'');if(color===null)return;const due=prompt('Consegna (AAAA-MM-GG):',r.due||'');if(due===null)return;Object.assign(r,{code:code.trim(),client,color,due});saveScheduleData()};
+$('filterActive').onclick=()=>{scheduleFilter='active';renderSchedule()};$('filterAll').onclick=()=>{scheduleFilter='all';renderSchedule()};$('filterDone').onclick=()=>{scheduleFilter='done';renderSchedule()};
+$('addManualSchedule').onclick=()=>{const code=$('manualSchCode').value.trim();if(!code){alert('Inserisci il numero ordine.');return}const r={code,client:$('manualSchClient').value.trim(),color:$('manualSchColor').value.trim(),due:$('manualSchDue').value,profile:$('manualSchProfile').value.trim(),sourceTypes:['Inserimento manuale'],conflicts:[]};const existing=schedule.find(x=>normCode(x.code)===normCode(code));if(existing){for(const k of ['client','color','due','profile'])if(r[k]&&!existing[k])existing[k]=r[k];else if(r[k]&&existing[k]&&r[k]!==existing[k])existing.conflicts=[...(existing.conflicts||[]),{field:k,old:existing[k],new:r[k]}];existing.sourceTypes=[...new Set([...(existing.sourceTypes||[]),'Inserimento manuale'])]}else schedule.unshift(r);saveScheduleData();['manualSchCode','manualSchClient','manualSchColor','manualSchDue','manualSchProfile'].forEach(id=>$(id).value='')};
+function renderScheduleDraft(){renderDraftRows()}
 $('readLabel').onclick=async()=>{let fs=[...$('labelPhotos').files];if(!fs.length){alert('Seleziona una fotografia dell’etichetta.');return}let txt=await ocrFiles(fs,$('labelStatus'));let m=txt.match(/\b\d{6,}(?:[_\s-](?:\d+|[AB]))?\b/);if(m&&!val('code'))$('code').value=m[0].replace(/\s|-/g,'_');let ral=txt.match(/\b(?:RAL\s*)?\d{4}\b/i);if(ral&&!val('color'))$('color').value=ral[0].toUpperCase();$('code').dispatchEvent(new Event('input'));$('labelStatus').textContent='Testo letto. Codice e colore proposti se riconosciuti: verifica i campi.';alert('OCR completato. Controlla e correggi codice, colore e quantità prima di salvare.');};
-$('export').onclick=()=>{let blob=new Blob([JSON.stringify({app:'ORDER CONTROL',version:4,exportedAt:new Date().toISOString(),orders:data,schedule},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='order-control-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('export').onclick=()=>{let blob=new Blob([JSON.stringify({app:'ORDER CONTROL',version:5,exportedAt:new Date().toISOString(),orders:data,schedule},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='order-control-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('importBtn').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());let incoming=Array.isArray(obj)?obj:obj.orders;if(!Array.isArray(incoming))throw Error();if(confirm('Importare '+incoming.length+' ordini? I dati attuali verranno sostituiti.')){data=incoming;if(!Array.isArray(obj)&&Array.isArray(obj.schedule))schedule=obj.schedule;persist();saveScheduleData();alert('Backup importato.')}}catch(err){alert('File di backup non valido.')}e.target.value=''};
 render();renderSchedule();
