@@ -52,7 +52,7 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 </style>
 </head>
 <body>
-<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Archivio locale · tastiere rapide e suggerimenti</small></div><span class="pill" style="background:#263653;color:#dce6fa">VERSIONE 1.0.1</span></div></header>
+<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Archivio locale · tastiere rapide e suggerimenti</small></div><span class="pill" style="background:#263653;color:#dce6fa">VERSIONE 1.0.2</span></div></header>
 <main>
 <div class="tabs">
 <button class="active" data-tab="orders">Ordini</button>
@@ -94,14 +94,9 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 <h2>Nuovo ordine</h2>
 <div class="grid">
 <div class="field full"><label>Foto etichetta pacco (facoltativa)</label><input id="labelPhotos" type="file" accept="image/*" capture="environment" multiple><button type="button" id="readLabel" style="margin-top:7px;width:100%">Leggi etichetta/e</button><div class="muted" id="labelStatus">La foto viene elaborata nel browser. Verifica sempre i dati compilati.</div></div>
-<div class="field"><label>Numero ordine (con lotto)</label><input id="code" placeholder="917962_0" readonly autocomplete="off"><div class="color-tools hidden" id="orderKeypadWrap"><div class="muted">Tastiera dedicata numero ordine</div><div class="order-keypad" id="orderKeypad"></div></div></div>
+<div class="field"><label>Numero ordine (con lotto)</label><input id="code" placeholder="917962_0" inputmode="numeric" autocomplete="off"><div class="suffix-keys"><button type="button" data-target="code" data-suffix="_">_</button><button type="button" data-target="code" data-suffix="A">A</button><button type="button" data-target="code" data-suffix="B">B</button></div></div>
 <div class="field client-suggest"><label>Cliente</label><input id="client" placeholder="Nome cliente" autocomplete="off"><div class="client-suggest-list" id="clientSuggestions"></div></div>
-<div class="field"><label>Colore / codice RAL</label><input id="color" placeholder="Es. 9010, M3, Bronzo medio" readonly autocomplete="off"><div class="color-tools" id="colorTools">
-<div class="muted" id="colorHint">Tastiera rapida: inserisci un codice o usa i completamenti proposti.</div>
-<div class="color-suggestions hidden" id="colorSuggestions"></div>
-<div class="color-keypad" id="colorKeypad"></div>
-<button type="button" class="action" id="colorNativeToggle" style="width:100%;margin-top:7px">Apri tastiera completa</button>
-</div></div>
+<div class="field"><label>Colore / codice RAL</label><input id="color" placeholder="Es. 9010, M3, Bronzo medio" autocomplete="off"><div class="color-tools" id="colorTools"><div class="muted" id="colorHint">Scrivi il codice: compariranno i completamenti disponibili.</div><div class="color-suggestions hidden" id="colorSuggestions"></div></div></div>
 <div class="field"><label>Quantità profili (se nota)</label><input id="qty" placeholder="Es. 30 ML"></div>
 <div class="field full"><label>Scadenza programmata</label><input id="due" type="date"></div>
 <div class="field full"><label>Scadenza aggiornata (se anticipata/modificata)</label><input id="newDue" type="date"></div>
@@ -135,7 +130,7 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 
 
 <section id="newBars" class="hidden"><div class="card"><h2>Nuovo ordine barre 900000</h2><p class="muted">Registra le barre da verniciare in anticipo. Inserisci il numero dell'ordine finestre a cui saranno associate: il codice può coincidere con quello delle finestre.</p>
-<div class="grid"><div class="field"><label>Numero ordine finestre associato</label><input id="barCode" placeholder="917962"></div><div class="field client-suggest"><label>Cliente</label><input id="barClient" placeholder="Nome cliente" autocomplete="off"><div class="client-suggest-list" id="barClientSuggestions"></div></div><div class="field"><label>Colore</label><input id="barColor" placeholder="Es. 9010, M3, Bronzo medio" readonly autocomplete="off"><div class="color-tools" id="barColorTools"><div class="muted" id="barColorHint">Tastiera rapida e completamenti colore.</div><div class="color-suggestions hidden" id="barColorSuggestions"></div><div class="color-keypad" id="barColorKeypad"></div><button type="button" class="action" id="barColorNativeToggle" style="width:100%;margin-top:7px">Apri tastiera completa</button></div></div><div class="field"><label>Pacchi</label><input id="barPackages" type="number" min="1" value="1"></div><div class="field full"><label>Ubicazione cantilever</label><input id="barLocation" placeholder="Es. Cantilever A, livello 5"></div><div class="field full"><label>Note</label><textarea id="barNotes" rows="2"></textarea></div></div><button class="primary" id="saveBars" style="width:100%">Registra barre</button></div></section>
+<div class="grid"><div class="field"><label>Numero ordine finestre associato</label><input id="barCode" placeholder="917962"></div><div class="field client-suggest"><label>Cliente</label><input id="barClient" placeholder="Nome cliente" autocomplete="off"><div class="client-suggest-list" id="barClientSuggestions"></div></div><div class="field"><label>Colore</label><input id="barColor" placeholder="Es. 9010, M3, Bronzo medio" autocomplete="off"><div class="color-tools" id="barColorTools"><div class="muted" id="barColorHint">Scrivi il codice: compariranno i completamenti disponibili.</div><div class="color-suggestions hidden" id="barColorSuggestions"></div></div></div><div class="field"><label>Pacchi</label><input id="barPackages" type="number" min="1" value="1"></div><div class="field full"><label>Ubicazione cantilever</label><input id="barLocation" placeholder="Es. Cantilever A, livello 5"></div><div class="field full"><label>Note</label><textarea id="barNotes" rows="2"></textarea></div></div><button class="primary" id="saveBars" style="width:100%">Registra barre</button></div></section>
 
 <section id="schedule" class="hidden">
 <div class="card">
@@ -197,71 +192,47 @@ $('code').addEventListener('input',()=>{let x=classify($('code').value);$('class
 function val(id){return $(id).value.trim()}
 
 
-// Tastiera ordine dedicata: impedisce l'apertura della tastiera iOS e gestisce suffissi/lotti.
-function setupOrderKeypad(){
- const input=$('code'),wrap=$('orderKeypadWrap'),pad=$('orderKeypad');
- if(!input||!wrap||!pad)return;
- const keys=['1','2','3','A','4','5','6','B','7','8','9','_',' ','0',' ','⌫'];
- pad.innerHTML=keys.map(k=>`<button type="button" ${k==='⌫'?'class="action"':''} data-key="${k}">${k.trim()||' '}</button>`).join('');
- function update(){input.dispatchEvent(new Event('input',{bubbles:true}))}
- pad.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-  const k=b.dataset.key;
-  if(k==='⌫')input.value=input.value.slice(0,-1);
-  else if(k!==' ')input.value+=k;
-  update();
- });
- input.addEventListener('focus',()=>wrap.classList.remove('hidden'));
- input.addEventListener('click',()=>wrap.classList.remove('hidden'));
- input.readOnly=true;
-}
 
-// Tastiera colore dedicata: il campo resta controllato dall'app fino all'apertura esplicita della QWERTY.
-function setupColorInput(inputId, keypadId, suggestionsId, hintId, toggleId){
- const input=$(inputId),pad=$(keypadId),suggestions=$(suggestionsId),hint=$(hintId),toggle=$(toggleId);
- if(!input||!pad||!suggestions||!hint||!toggle)return;
- let nativeMode=false;
- const setValue=v=>{input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}));update()};
- const append=v=>setValue(input.value+v);
- const del=()=>setValue(input.value.slice(0,-1));
- function update(){
-  const v=input.value.trim(),u=v.toUpperCase();
+// Suggerimenti colore con tastiera nativa iOS: nessuna tastiera personalizzata.
+function setupNativeColorSuggestions(inputId,suggestionsId,hintId){
+ const input=$(inputId),suggestions=$(suggestionsId),hint=$(hintId);
+ if(!input||!suggestions||!hint)return;
+ function render(){
+  const raw=input.value.trim(),u=raw.toUpperCase();
   suggestions.innerHTML='';suggestions.classList.add('hidden');
+  let items=[];
   if(/^\d{4}$/.test(u)){
    hint.textContent='Codice numerico riconosciuto. Seleziona la finitura.';
-   show(['Raggrinzato','Opaco','Lucido','Semi-lucido'],x=>setValue(u+' '+x));
-  }else if(/^M$/i.test(v)||/^M[1-5]?$/i.test(v)){
+   items=['Raggrinzato','Opaco','Lucido','Semi-lucido'].map(x=>u+' '+x);
+  }else if(/^M$/i.test(raw)||/^M[1-5]?$/i.test(raw)){
    hint.textContent='Codice M riconosciuto. Seleziona il codice completo.';
-   show(['M1','M2','M3','M4','M5'],x=>setValue(x));
-  }else if(/^BRONZO(?:\s+(CHIARO|MEDIO|SCURO))?$/i.test(v)){
+   items=['M1','M2','M3','M4','M5'];
+  }else if(/^BRONZO(?:\s+(?:CHIARO|MEDIO|SCURO))?$/i.test(raw)){
    hint.textContent='Bronzo riconosciuto. Seleziona la variante.';
-   show(['Bronzo Chiaro','Bronzo Medio','Bronzo Scuro'],x=>setValue(x));
-  }else if(/^BRONZO\s/i.test(v)){
-   hint.textContent='Completa il colore bronzo.';
-   show(['Bronzo Chiaro','Bronzo Medio','Bronzo Scuro'],x=>setValue(x));
+   items=['Bronzo Chiaro','Bronzo Medio','Bronzo Scuro'];
   }else{
-   hint.textContent=v?'Testo libero. Per una descrizione completa puoi aprire la tastiera iPhone.':'Tastiera rapida: numeri e lettere. Per nomi speciali usa la tastiera completa.';
+   hint.textContent=raw?'Puoi continuare a scrivere liberamente.':'Scrivi il codice: compariranno i completamenti disponibili.';
+  }
+  if(items.length){
+   suggestions.innerHTML=items.map((x,i)=>`<button type="button" data-i="${i}">${x.replace(/^\\d{4}\\s/,'')}</button>`).join('');
+   suggestions.classList.remove('hidden');
+   suggestions.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{input.value=items[i];input.dispatchEvent(new Event('input',{bubbles:true}));input.focus()});
   }
  }
- function show(items,choose){
-  suggestions.innerHTML=items.map((x,i)=>`<button type="button" data-choice="${i}">${x}</button>`).join('');
-  suggestions.classList.remove('hidden');
-  suggestions.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>choose(items[i]));
- }
- const keys=['1','2','3','A','4','5','6','B','7','8','9','M','0','C','D','⌫','E','F','G','H','I','J','K','L','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_'];
- pad.innerHTML=keys.map(k=>`<button type="button" data-key="${k}" ${k==='⌫'?'class="action"':''}>${k}</button>`).join('');
- pad.querySelectorAll('button').forEach(b=>b.onclick=()=>b.dataset.key==='⌫'?del():append(b.dataset.key));
- toggle.onclick=()=>{
-  nativeMode=!nativeMode;
-  input.readOnly=!nativeMode;
-  toggle.textContent=nativeMode?'Torna alla tastiera rapida':'Apri tastiera completa';
-  pad.classList.toggle('hidden',nativeMode);
-  suggestions.classList.toggle('hidden',nativeMode);
-  if(nativeMode){hint.textContent='Tastiera iPhone attiva. Al termine puoi tornare alla tastiera rapida.';input.focus()}
-  else{input.blur();update()}
- };
- input.addEventListener('input',()=>{if(nativeMode)update()});
- update();
+ input.addEventListener('input',render);
+ render();
 }
+function setupOrderSuffixButtons(){
+ document.querySelectorAll('.suffix-keys button').forEach(b=>b.addEventListener('click',()=>{
+  const input=$(b.dataset.target);if(!input)return;
+  const suffix=b.dataset.suffix;
+  const start=input.selectionStart??input.value.length,end=input.selectionEnd??input.value.length;
+  input.setRangeText(suffix,start,end,'end');
+  input.focus();
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+ }));
+}
+
 function setupClientSuggestions(inputId,listId){
  const input=$(inputId),list=$(listId);if(!input||!list)return;
  function candidates(){
@@ -284,9 +255,9 @@ function setupClientSuggestions(inputId,listId){
 }
 
 
-setupOrderKeypad();
-setupColorInput('color','colorKeypad','colorSuggestions','colorHint','colorNativeToggle');
-setupColorInput('barColor','barColorKeypad','barColorSuggestions','barColorHint','barColorNativeToggle');
+setupOrderSuffixButtons();
+setupNativeColorSuggestions('color','colorSuggestions','colorHint');
+setupNativeColorSuggestions('barColor','barColorSuggestions','barColorHint');
 setupClientSuggestions('client','clientSuggestions');
 setupClientSuggestions('barClient','barClientSuggestions');
 setupClientSuggestions('manualSchClient','manualSchClientSuggestions');
@@ -453,7 +424,7 @@ $('addManualSchedule').onclick=()=>{const code=$('manualSchCode').value.trim();i
 function renderScheduleDraft(){renderDraftRows()}
 $('readLabel').onclick=async()=>{let fs=[...$('labelPhotos').files];if(!fs.length){alert('Seleziona una fotografia dell’etichetta.');return}let txt=await ocrFiles(fs,$('labelStatus'));let m=txt.match(/\b\d{6,}(?:[_\s-](?:\d+|[AB]))?\b/);if(m&&!val('code'))$('code').value=m[0].replace(/\s|-/g,'_');let ral=txt.match(/\b(?:RAL\s*)?\d{4}\b/i);if(ral&&!val('color')){$('color').value=ral[0].replace(/^RAL\s*/i,'').toUpperCase();$('color').dispatchEvent(new Event('input',{bubbles:true}));} $('code').dispatchEvent(new Event('input'));$('labelStatus').textContent='Testo letto. Codice e colore proposti se riconosciuti: verifica i campi.';alert('OCR completato. Controlla e correggi codice, colore e quantità prima di salvare.');};
 function updateBackupCounts(){if($('backupOrders'))$('backupOrders').textContent=data.length;if($('backupSchedule'))$('backupSchedule').textContent=schedule.length}
-$('export').onclick=()=>{const payload={app:'ORDER CONTROL',version:101,exportedAt:new Date().toISOString(),orders:data,schedule};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='order-control-trasferimento-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)};
+$('export').onclick=()=>{const payload={app:'ORDER CONTROL',version:102,exportedAt:new Date().toISOString(),orders:data,schedule};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='order-control-trasferimento-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)};
 $('importBtn').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());const incoming=Array.isArray(obj)?obj:obj.orders;const incomingSchedule=Array.isArray(obj)?[]:(Array.isArray(obj.schedule)?obj.schedule:[]);if(!Array.isArray(incoming))throw Error('Formato non riconosciuto');const mode=prompt('Come vuoi importare?\n1 = UNISCI (consigliato: conserva i dati attuali e aggiunge quelli mancanti)\n2 = SOSTITUISCI (rimpiazza completamente l’archivio)\n\nScrivi 1 oppure 2.','1');if(mode===null)return;if(!['1','2'].includes(mode)){alert('Scelta non valida. Nessuna modifica eseguita.');return}if(mode==='2'&&!confirm('ATTENZIONE: verranno sostituiti '+data.length+' ordini e '+schedule.length+' righe attuali. Hai già esportato un backup?'))return;
 if(mode==='2'){data=incoming;schedule=incomingSchedule;}else{
@@ -464,3 +435,7 @@ persist();saveScheduleData();updateBackupCounts();if(mode==='2')alert('Archivio 
 render();renderAttached();renderSchedule();updateBackupCounts();
 </script>
 </body></html>
+<style>
+.suffix-keys{display:flex;gap:7px;margin-top:6px}
+.suffix-keys button{min-width:42px;padding:8px 13px;background:#e8edf7;border:1px solid var(--line);border-radius:8px;font-weight:650}
+</style>
