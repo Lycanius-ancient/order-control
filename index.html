@@ -28,13 +28,27 @@ input[type=checkbox]{width:19px;height:19px;accent-color:var(--blue)}
 .statrow{display:flex;gap:8px}.stat{flex:1;background:#f7f8fa;border-radius:10px;padding:10px}.stat b{display:block;font-size:20px}
 .notice{background:#fff8e8;border:1px solid #f1d89b;color:#775000;padding:10px;border-radius:10px;font-size:13px;margin:10px 0}
 .package{padding:9px;border:1px solid var(--line);border-radius:9px;margin-top:7px;font-size:13px}
+.color-tools{margin-top:7px;padding:9px;background:#f7f8fb;border:1px solid var(--line);border-radius:11px}
+.color-suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:7px 0}
+.color-suggestions button{padding:10px 6px;font-size:13px;background:#e8edf7}
+.color-keypad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.color-keypad button{padding:11px 5px;background:#e8edf7}
+.color-keypad button.action{background:#dce7ff;color:#214a9e}
+.color-keypad button.wide{grid-column:span 2}
+.color-hint{font-size:11px;color:var(--muted);margin-top:6px}
+.client-suggest{position:relative}
+.client-suggest-list{display:none;position:absolute;left:0;right:0;top:100%;z-index:8;background:#fff;border:1px solid #cfd6e2;border-radius:0 0 10px 10px;box-shadow:0 5px 14px #17203320;max-height:190px;overflow:auto}
+.client-suggest-list.open{display:block}
+.client-suggest-list button{display:block;width:100%;text-align:left;border-radius:0;border-bottom:1px solid var(--line);background:#fff;padding:11px;font-weight:550}
+.client-suggest-list button:last-child{border-bottom:0}
+
 footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:4}
 footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 @media(max-width:430px){.grid{grid-template-columns:1fr 1fr}.grid .full{grid-column:1/-1}.tabs button{font-size:12px}}
 </style>
 </head>
 <body>
-<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Prototipo personale · archivio locale</small></div><span class="pill" style="background:#263653;color:#dce6fa">MVP 0.9</span></div></header>
+<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Archivio locale · tastiere rapide e suggerimenti</small></div><span class="pill" style="background:#263653;color:#dce6fa">VERSIONE 1.0</span></div></header>
 <main>
 <div class="tabs">
 <button class="active" data-tab="orders">Ordini</button>
@@ -77,8 +91,13 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 <div class="grid">
 <div class="field full"><label>Foto etichetta pacco (facoltativa)</label><input id="labelPhotos" type="file" accept="image/*" capture="environment" multiple><button type="button" id="readLabel" style="margin-top:7px;width:100%">Leggi etichetta/e</button><div class="muted" id="labelStatus">La foto viene elaborata nel browser. Verifica sempre i dati compilati.</div></div>
 <div class="field"><label>Numero ordine (con lotto)</label><input id="code" placeholder="917962_0"></div>
-<div class="field"><label>Cliente</label><input id="client" placeholder="Nome cliente"></div>
-<div class="field"><label>Colore / codice RAL</label><input id="color" placeholder="RAL 9010"></div>
+<div class="field client-suggest"><label>Cliente</label><input id="client" placeholder="Nome cliente" autocomplete="off"><div class="client-suggest-list" id="clientSuggestions"></div></div>
+<div class="field"><label>Colore / codice RAL</label><input id="color" placeholder="Es. 9010, M3, Bronzo medio" readonly autocomplete="off"><div class="color-tools" id="colorTools">
+<div class="muted" id="colorHint">Tastiera rapida: inserisci un codice o usa i completamenti proposti.</div>
+<div class="color-suggestions hidden" id="colorSuggestions"></div>
+<div class="color-keypad" id="colorKeypad"></div>
+<button type="button" class="action" id="colorNativeToggle" style="width:100%;margin-top:7px">Apri tastiera completa</button>
+</div></div>
 <div class="field"><label>Quantità profili (se nota)</label><input id="qty" placeholder="Es. 30 ML"></div>
 <div class="field full"><label>Scadenza programmata</label><input id="due" type="date"></div>
 <div class="field full"><label>Scadenza aggiornata (se anticipata/modificata)</label><input id="newDue" type="date"></div>
@@ -112,7 +131,7 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 
 
 <section id="newBars" class="hidden"><div class="card"><h2>Nuovo ordine barre 900000</h2><p class="muted">Registra le barre da verniciare in anticipo. Inserisci il numero dell'ordine finestre a cui saranno associate: il codice può coincidere con quello delle finestre.</p>
-<div class="grid"><div class="field"><label>Numero ordine finestre associato</label><input id="barCode" placeholder="917962"></div><div class="field"><label>Cliente</label><input id="barClient" placeholder="Nome cliente"></div><div class="field"><label>Colore</label><input id="barColor" placeholder="RAL 9010 raggrinzato"></div><div class="field"><label>Pacchi</label><input id="barPackages" type="number" min="1" value="1"></div><div class="field full"><label>Ubicazione cantilever</label><input id="barLocation" placeholder="Es. Cantilever A, livello 5"></div><div class="field full"><label>Note</label><textarea id="barNotes" rows="2"></textarea></div></div><button class="primary" id="saveBars" style="width:100%">Registra barre</button></div></section>
+<div class="grid"><div class="field"><label>Numero ordine finestre associato</label><input id="barCode" placeholder="917962"></div><div class="field client-suggest"><label>Cliente</label><input id="barClient" placeholder="Nome cliente" autocomplete="off"><div class="client-suggest-list" id="barClientSuggestions"></div></div><div class="field"><label>Colore</label><input id="barColor" placeholder="Es. 9010, M3, Bronzo medio" readonly autocomplete="off"><div class="color-tools" id="barColorTools"><div class="muted" id="barColorHint">Tastiera rapida e completamenti colore.</div><div class="color-suggestions hidden" id="barColorSuggestions"></div><div class="color-keypad" id="barColorKeypad"></div><button type="button" class="action" id="barColorNativeToggle" style="width:100%;margin-top:7px">Apri tastiera completa</button></div></div><div class="field"><label>Pacchi</label><input id="barPackages" type="number" min="1" value="1"></div><div class="field full"><label>Ubicazione cantilever</label><input id="barLocation" placeholder="Es. Cantilever A, livello 5"></div><div class="field full"><label>Note</label><textarea id="barNotes" rows="2"></textarea></div></div><button class="primary" id="saveBars" style="width:100%">Registra barre</button></div></section>
 
 <section id="schedule" class="hidden">
 <div class="card">
@@ -120,7 +139,7 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 <p class="muted">Inserisci rapidamente gli ordini presenti nelle liste. Il confronto ignora il lotto per trovare il codice principale, ma mostra sempre i lotti candidati.</p>
 <div class="grid">
 <div class="field"><label>Numero ordine (anche senza lotto)</label><input id="manualSchCode" placeholder="917962"></div>
-<div class="field"><label>Cliente</label><input id="manualSchClient" placeholder="Cliente"></div>
+<div class="field client-suggest"><label>Cliente</label><input id="manualSchClient" placeholder="Cliente" autocomplete="off"><div class="client-suggest-list" id="manualSchClientSuggestions"></div></div>
 <div class="field"><label>Colore</label><input id="manualSchColor" placeholder="RAL 9010"></div>
 <div class="field"><label>Consegna</label><input id="manualSchDue" type="date"></div>
 <div class="field full"><label>Profilo / materiale (facoltativo)</label><input id="manualSchProfile" placeholder="Descrizione profilo"></div>
@@ -153,7 +172,7 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 </div>
 </section>
 </main>
-<footer><span>Prototipo locale. Prima di usarlo in produzione, verifica sempre i dati estratti e conserva un backup.</span></footer>
+<footer><span>Archivio locale sul dispositivo. Verifica i dati inseriti e conserva regolarmente un backup JSON.</span></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
@@ -172,6 +191,80 @@ function switchTab(tab){document.querySelectorAll('main section').forEach(s=>s.c
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 $('code').addEventListener('input',()=>{let x=classify($('code').value);$('classification').textContent='Categoria riconosciuta: '+x.cat+(x.refit?' · Rifacimento':'')+(x.lot&&!x.refit?' · Lotto '+x.lot:'');$('windowParts').classList.toggle('hidden',x.cat!=='Finestre');$('persianaParts').classList.toggle('hidden',x.cat!=='Persiane')});
 function val(id){return $(id).value.trim()}
+
+// Tastiera colore dedicata: il campo resta controllato dall'app fino all'apertura esplicita della QWERTY.
+function setupColorInput(inputId, keypadId, suggestionsId, hintId, toggleId){
+ const input=$(inputId),pad=$(keypadId),suggestions=$(suggestionsId),hint=$(hintId),toggle=$(toggleId);
+ if(!input||!pad||!suggestions||!hint||!toggle)return;
+ let nativeMode=false;
+ const setValue=v=>{input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}));update()};
+ const append=v=>setValue(input.value+v);
+ const del=()=>setValue(input.value.slice(0,-1));
+ function update(){
+  const v=input.value.trim(),u=v.toUpperCase();
+  suggestions.innerHTML='';suggestions.classList.add('hidden');
+  if(/^\d{4}$/.test(u)){
+   hint.textContent='Codice numerico riconosciuto. Seleziona la finitura.';
+   show(['Raggrinzato','Opaco','Lucido','Semi-lucido'],x=>setValue(u+' '+x));
+  }else if(/^M$/i.test(v)||/^M[1-5]?$/i.test(v)){
+   hint.textContent='Codice M riconosciuto. Seleziona il codice completo.';
+   show(['M1','M2','M3','M4','M5'],x=>setValue(x));
+  }else if(/^BRONZO(?:\s+(CHIARO|MEDIO|SCURO))?$/i.test(v)){
+   hint.textContent='Bronzo riconosciuto. Seleziona la variante.';
+   show(['Bronzo Chiaro','Bronzo Medio','Bronzo Scuro'],x=>setValue(x));
+  }else if(/^BRONZO\s/i.test(v)){
+   hint.textContent='Completa il colore bronzo.';
+   show(['Bronzo Chiaro','Bronzo Medio','Bronzo Scuro'],x=>setValue(x));
+  }else{
+   hint.textContent=v?'Testo libero. Per una descrizione completa puoi aprire la tastiera iPhone.':'Tastiera rapida: numeri e lettere. Per nomi speciali usa la tastiera completa.';
+  }
+ }
+ function show(items,choose){
+  suggestions.innerHTML=items.map((x,i)=>`<button type="button" data-choice="${i}">${x}</button>`).join('');
+  suggestions.classList.remove('hidden');
+  suggestions.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>choose(items[i]));
+ }
+ const keys=['1','2','3','A','4','5','6','B','7','8','9','M','0','C','D','⌫','E','F','G','H','I','J','K','L','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','_'];
+ pad.innerHTML=keys.map(k=>`<button type="button" data-key="${k}" ${k==='⌫'?'class="action"':''}>${k}</button>`).join('');
+ pad.querySelectorAll('button').forEach(b=>b.onclick=()=>b.dataset.key==='⌫'?del():append(b.dataset.key));
+ toggle.onclick=()=>{
+  nativeMode=!nativeMode;
+  input.readOnly=!nativeMode;
+  toggle.textContent=nativeMode?'Torna alla tastiera rapida':'Apri tastiera completa';
+  if(nativeMode){input.focus();hint.textContent='Tastiera iPhone attiva. Al termine puoi tornare alla tastiera rapida.'}
+  else{input.blur();update()}
+ };
+ input.addEventListener('input',()=>{if(nativeMode)update()});
+ update();
+}
+function setupClientSuggestions(inputId,listId){
+ const input=$(inputId),list=$(listId);if(!input||!list)return;
+ function candidates(){
+  const names=[...data.map(o=>o.client||''),...schedule.map(r=>r.client||'')].map(x=>String(x).trim()).filter(Boolean);
+  return [...new Set(names)].sort((a,b)=>a.localeCompare(b,'it',{sensitivity:'base'}));
+ }
+ function render(){
+  const q=input.value.trim().toLocaleLowerCase('it');
+  list.innerHTML='';
+  if(q.length<1){list.classList.remove('open');return}
+  const matches=candidates().filter(n=>n.toLocaleLowerCase('it').startsWith(q)&&n.toLocaleLowerCase('it')!==q).slice(0,7);
+  if(!matches.length){list.classList.remove('open');return}
+  list.innerHTML=matches.map((n,i)=>`<button type="button" data-index="${i}">${esc(n)}</button>`).join('');
+  list.classList.add('open');
+  list.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{input.value=matches[i];list.classList.remove('open');input.focus()});
+ }
+ input.addEventListener('input',render);
+ input.addEventListener('focus',render);
+ input.addEventListener('blur',()=>setTimeout(()=>list.classList.remove('open'),150));
+}
+
+
+setupColorInput('color','colorKeypad','colorSuggestions','colorHint','colorNativeToggle');
+setupColorInput('barColor','barColorKeypad','barColorSuggestions','barColorHint','barColorNativeToggle');
+setupClientSuggestions('client','clientSuggestions');
+setupClientSuggestions('barClient','barClientSuggestions');
+setupClientSuggestions('manualSchClient','manualSchClientSuggestions');
+
 function clearForm(){['code','client','color','qty','due','newDue','ante','telai','brescia','post','recupero','bars','location','notes'].forEach(id=>$(id).value='');$('packages').value='1';$('complete').value='yes';$('persianaType').value='Non specificato';$('classification').textContent='La categoria sarà riconosciuta dal numero ordine: 2 = gocciolatoi, 5 = persiane, 9 = finestre.';$('windowParts').classList.add('hidden');$('persianaParts').classList.add('hidden')}
 $('clear').onclick=clearForm;
 $('saveBars').onclick=()=>{const code=$('barCode').value.trim();if(!code){alert('Inserisci il numero dell’ordine finestre associato.');return}const o={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),code,client:$('barClient').value.trim(),color:$('barColor').value.trim(),category:'Barre 900000',kind:'bars',complete:true,attached:false,barStatus:'raw',paintedAt:'',notes:$('barNotes').value.trim(),qty:'',parts:{},packages:Array.from({length:Math.max(1,parseInt($('barPackages').value||'1',10))},(_,i)=>({id:i+1,location:$('barLocation').value.trim(),qty:'',qtyKnown:false})),createdAt:Date.now()};data.unshift(o);persist();['barCode','barClient','barColor','barLocation','barNotes'].forEach(id=>$(id).value='');$('barPackages').value='1';switchTab('orders');orderCategory='Barre 900000';document.querySelectorAll('#categoryFilters button').forEach(b=>b.classList.toggle('primary',b.dataset.cat===orderCategory));render()};
@@ -332,9 +425,9 @@ window.editScheduleRow=i=>{const r=schedule[i];if(!r)return;const code=prompt('C
 $('scheduleSearch').oninput=renderSchedule;$('scheduleSort').onchange=renderSchedule;$('scheduleDirection').onchange=renderSchedule;$('filterActive').onclick=()=>{scheduleFilter='active';renderSchedule()};$('filterAll').onclick=()=>{scheduleFilter='all';renderSchedule()};$('filterDone').onclick=()=>{scheduleFilter='done';renderSchedule()};
 $('addManualSchedule').onclick=()=>{const code=$('manualSchCode').value.trim();if(!code){alert('Inserisci il numero ordine.');return}const r={code,client:$('manualSchClient').value.trim(),color:$('manualSchColor').value.trim(),due:$('manualSchDue').value,profile:$('manualSchProfile').value.trim(),sourceTypes:['Inserimento manuale'],conflicts:[]};const existing=schedule.find(x=>normCode(x.code)===normCode(code));if(existing){for(const k of ['client','color','due','profile'])if(r[k]&&!existing[k])existing[k]=r[k];else if(r[k]&&existing[k]&&r[k]!==existing[k])existing.conflicts=[...(existing.conflicts||[]),{field:k,old:existing[k],new:r[k]}];existing.sourceTypes=[...new Set([...(existing.sourceTypes||[]),'Inserimento manuale'])]}else schedule.unshift(r);saveScheduleData();['manualSchCode','manualSchClient','manualSchColor','manualSchDue','manualSchProfile'].forEach(id=>$(id).value='')};
 function renderScheduleDraft(){renderDraftRows()}
-$('readLabel').onclick=async()=>{let fs=[...$('labelPhotos').files];if(!fs.length){alert('Seleziona una fotografia dell’etichetta.');return}let txt=await ocrFiles(fs,$('labelStatus'));let m=txt.match(/\b\d{6,}(?:[_\s-](?:\d+|[AB]))?\b/);if(m&&!val('code'))$('code').value=m[0].replace(/\s|-/g,'_');let ral=txt.match(/\b(?:RAL\s*)?\d{4}\b/i);if(ral&&!val('color'))$('color').value=ral[0].toUpperCase();$('code').dispatchEvent(new Event('input'));$('labelStatus').textContent='Testo letto. Codice e colore proposti se riconosciuti: verifica i campi.';alert('OCR completato. Controlla e correggi codice, colore e quantità prima di salvare.');};
+$('readLabel').onclick=async()=>{let fs=[...$('labelPhotos').files];if(!fs.length){alert('Seleziona una fotografia dell’etichetta.');return}let txt=await ocrFiles(fs,$('labelStatus'));let m=txt.match(/\b\d{6,}(?:[_\s-](?:\d+|[AB]))?\b/);if(m&&!val('code'))$('code').value=m[0].replace(/\s|-/g,'_');let ral=txt.match(/\b(?:RAL\s*)?\d{4}\b/i);if(ral&&!val('color')){$('color').value=ral[0].replace(/^RAL\s*/i,'').toUpperCase();$('color').dispatchEvent(new Event('input',{bubbles:true}));} $('code').dispatchEvent(new Event('input'));$('labelStatus').textContent='Testo letto. Codice e colore proposti se riconosciuti: verifica i campi.';alert('OCR completato. Controlla e correggi codice, colore e quantità prima di salvare.');};
 function updateBackupCounts(){if($('backupOrders'))$('backupOrders').textContent=data.length;if($('backupSchedule'))$('backupSchedule').textContent=schedule.length}
-$('export').onclick=()=>{const payload={app:'ORDER CONTROL',version:9,exportedAt:new Date().toISOString(),orders:data,schedule};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='order-control-trasferimento-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)};
+$('export').onclick=()=>{const payload={app:'ORDER CONTROL',version:10,exportedAt:new Date().toISOString(),orders:data,schedule};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='order-control-trasferimento-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)};
 $('importBtn').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());const incoming=Array.isArray(obj)?obj:obj.orders;const incomingSchedule=Array.isArray(obj)?[]:(Array.isArray(obj.schedule)?obj.schedule:[]);if(!Array.isArray(incoming))throw Error('Formato non riconosciuto');const mode=prompt('Come vuoi importare?\n1 = UNISCI (consigliato: conserva i dati attuali e aggiunge quelli mancanti)\n2 = SOSTITUISCI (rimpiazza completamente l’archivio)\n\nScrivi 1 oppure 2.','1');if(mode===null)return;if(!['1','2'].includes(mode)){alert('Scelta non valida. Nessuna modifica eseguita.');return}if(mode==='2'&&!confirm('ATTENZIONE: verranno sostituiti '+data.length+' ordini e '+schedule.length+' righe attuali. Hai già esportato un backup?'))return;
 if(mode==='2'){data=incoming;schedule=incomingSchedule;}else{
