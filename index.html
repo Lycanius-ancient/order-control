@@ -10,7 +10,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{background:#172033;color:white;padding:18px 16px 16px;position:sticky;top:0;z-index:5}
 header .top{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:20px;letter-spacing:.5px;margin:0}header small{color:#c8d0df}
-main{max-width:760px;margin:auto;padding:14px 12px 100px}.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:0 0 14px}
+main{max-width:760px;margin:auto;padding:14px 12px 100px}.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:0 0 14px}
 button,.btn{border:0;border-radius:10px;padding:12px 13px;font:inherit;font-weight:650;cursor:pointer;background:#e8edf7;color:#23324d}
 button.primary{background:var(--blue);color:white}.tabs button{padding:11px 5px;font-size:13px}.tabs button.active{background:#172033;color:#fff}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px #17203308}
@@ -34,7 +34,7 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 </style>
 </head>
 <body>
-<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Prototipo personale · archivio locale</small></div><span class="pill" style="background:#263653;color:#dce6fa">MVP 0.6</span></div></header>
+<header><div class="top"><div><h1>ORDER CONTROL</h1><small>Prototipo personale · archivio locale</small></div><span class="pill" style="background:#263653;color:#dce6fa">MVP 0.8</span></div></header>
 <main>
 <div class="tabs">
 <button class="active" data-tab="orders">Ordini</button>
@@ -58,7 +58,16 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 <label>Categoria</label><div class="actions" id="categoryFilters"><button data-cat="all" class="primary">Tutti</button><button data-cat="Finestre">Finestre</button><button data-cat="Barre 900000">Barre</button><button data-cat="Barre gocciolatoi">Gocciolatoi</button><button data-cat="Persiane">Persiane</button></div>
 <div class="grid" style="margin-top:10px"><div class="field"><label>Ordina per</label><select id="orderSort"><option value="recent">Recenti</option><option value="color">Colore</option><option value="due">Scadenza</option><option value="complete">Completezza</option><option value="listed">Presente in lista</option><option value="code">Numero ordine</option></select></div><div class="field"><label>Direzione</label><select id="orderDirection"><option value="asc">Crescente</option><option value="desc">Decrescente</option></select></div></div></div>
 <div id="orderList"></div>
-<p class="muted" id="empty">Nessun ordine registrato. Usa “Nuovo ordine” per iniziare.</p>
+<p class="muted" id="empty">Nessun ordine da gestire in questa categoria.</p>
+</section>
+
+
+<section id="attached" class="hidden">
+<div class="statrow"><div class="stat"><span class="muted">Ordini agganciati</span><b id="attachedCount">0</b></div></div>
+<div class="card" style="margin-top:12px"><h2>Ordini agganciati</h2><p class="muted">Qui trovi tutti gli ordini contrassegnati come già agganciati, in tutte le categorie. I record restano nella loro categoria originale.</p>
+<label for="attachedSearch">Cerca numero ordine, cliente o colore</label><input id="attachedSearch" placeholder="Es. 917962 oppure RAL 9010">
+<div class="grid" style="margin-top:10px"><div class="field"><label>Categoria</label><select id="attachedCategory"><option value="all">Tutte le categorie</option><option value="Finestre">Finestre</option><option value="Barre 900000">Barre 900000</option><option value="Barre gocciolatoi">Gocciolatoi 200000</option><option value="Persiane">Persiane 500000</option></select></div><div class="field"><label>Ordina per</label><select id="attachedSort"><option value="recent">Recenti</option><option value="color">Colore</option><option value="due">Scadenza</option><option value="code">Numero ordine</option><option value="category">Categoria</option></select></div><div class="field"><label>Direzione</label><select id="attachedDirection"><option value="asc">Crescente</option><option value="desc">Decrescente</option></select></div></div>
+<div class="muted" id="attachedSummary" style="margin:9px 0"></div><div id="attachedList"></div><p class="muted hidden" id="attachedEmpty">Nessun ordine agganciato trovato.</p></div>
 </section>
 
 <section id="new" class="hidden">
@@ -132,8 +141,12 @@ footer span{font-size:11px;color:var(--muted);max-width:760px;width:100%}
 <section id="backup" class="hidden">
 <div class="card">
 <h2>Backup e ripristino</h2>
-<p class="muted">I dati restano in questo browser su questo dispositivo. Esporta regolarmente una copia JSON. Non cancellare i dati del sito senza aver prima fatto un backup.</p>
-<div class="actions"><button class="primary" id="export">Esporta backup</button><button id="importBtn">Importa backup</button></div>
+<p class="muted">Archivio locale: Safari e la versione aggiunta alla schermata Home possono avere archivi separati. Usa Esporta sul dispositivo sorgente e poi Importa sul dispositivo di destinazione.</p>
+<div class="statrow"><div class="stat"><span class="muted">Ordini</span><b id="backupOrders">0</b></div><div class="stat"><span class="muted">Avanzamento</span><b id="backupSchedule">0</b></div></div>
+<div class="actions" style="margin-top:10px"><button class="primary" id="export">Esporta trasferimento / backup</button><button id="importBtn">Importa da file</button></div>
+<input class="hidden" id="importFile" type="file" accept=".json,application/json">
+<div class="notice" style="margin-top:12px"><b>Come trasferire i dati</b><br>1. Apri questa schermata nel Safari dove trovi gli ordini.<br>2. Premi Esporta e salva il file JSON in File.<br>3. Apri ORDER CONTROL dalla schermata Home.<br>4. Premi Importa da file e seleziona il JSON.<br>5. Scegli unione o sostituzione dell'archivio.</div>
+<p class="muted">Unione: aggiunge i record mancanti senza cancellare quelli già presenti. Sostituzione: rimpiazza l'archivio attuale. Prima di ogni operazione viene consigliato un backup.</p>
 <input class="hidden" id="importFile" type="file" accept=".json,application/json">
 <div class="notice">Questo prototipo non sincronizza i dati con altri dispositivi e non è ancora una PWA installabile. L'installazione stabile su iPhone richiederà successivamente un hosting HTTPS gratuito.</div>
 </div>
@@ -151,10 +164,10 @@ function loadSchedule(){try{return JSON.parse(localStorage.getItem(SCHEDULE_KEY)
 function saveScheduleData(){localStorage.setItem(SCHEDULE_KEY,JSON.stringify(schedule));renderSchedule()}
 
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
-function persist(){localStorage.setItem(KEY,JSON.stringify(data));render();if(typeof renderSchedule==='function' && $('scheduleTable'))renderSchedule()}
+function persist(){localStorage.setItem(KEY,JSON.stringify(data));render();if(typeof renderAttached==='function' && $('attachedList'))renderAttached();if(typeof renderSchedule==='function' && $('scheduleTable'))renderSchedule()}
 function classify(code){let n=(code||'').trim();let base=n.split('_')[0];let suffix=n.includes('_')?n.split('_').pop().toUpperCase():'';let cat=base.startsWith('2')?'Barre gocciolatoi':base.startsWith('5')?'Persiane':base.startsWith('9')?'Finestre':'Da classificare';return {cat,refit:['A','B'].includes(suffix),lot:['A','B'].includes(suffix)?'':suffix}}
 function $(id){return document.getElementById(id)}
-function switchTab(tab){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(tab).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='schedule')renderSchedule()}
+function switchTab(tab){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(tab).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='schedule')renderSchedule();if(tab==='attached')renderAttached();if(tab==='backup'&&typeof updateBackupCounts==='function')updateBackupCounts()}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 $('code').addEventListener('input',()=>{let x=classify($('code').value);$('classification').textContent='Categoria riconosciuta: '+x.cat+(x.refit?' · Rifacimento':'')+(x.lot&&!x.refit?' · Lotto '+x.lot:'');$('windowParts').classList.toggle('hidden',x.cat!=='Finestre');$('persianaParts').classList.toggle('hidden',x.cat!=='Persiane')});
 function val(id){return $(id).value.trim()}
@@ -176,7 +189,7 @@ function baseCode(v){return normCode(v).split('_')[0].replace(/[^A-Z0-9]/g,'')}
 function sameColorOrders(o){const c=(o.color||'').trim().toLowerCase();if(!c)return [];return data.filter(x=>x.id!==o.id&&(x.color||'').trim().toLowerCase()===c)}
 function render(){
  let q=($('search').value||'').toLowerCase().trim();
- let list=data.filter(o=>(orderCategory==='all'||o.category===orderCategory)&&[o.code,o.client,o.color,o.category].join(' ').toLowerCase().includes(q));
+ let list=data.filter(o=>!o.attached&&(orderCategory==='all'||o.category===orderCategory)&&[o.code,o.client,o.color,o.category].join(' ').toLowerCase().includes(q));
  const sort=$('orderSort')?.value||'recent',dir=$('orderDirection')?.value||'asc';
  list.sort((a,b)=>{let av,bv;if(sort==='color'){av=(a.color||'').toLowerCase();bv=(b.color||'').toLowerCase()}else if(sort==='due'){av=a.newDue||a.due||'9999';bv=b.newDue||b.due||'9999'}else if(sort==='complete'){av=a.complete?0:1;bv=b.complete?0:1}else if(sort==='listed'){av=findScheduleMatch(a)?0:1;bv=findScheduleMatch(b)?0:1}else if(sort==='code'){av=a.code;bv=b.code}else{av=Number(a.createdAt||parseInt(a.id,36))||0;bv=Number(b.createdAt||parseInt(b.id,36))||0}let n=av>bv?1:av<bv?-1:0;return dir==='desc'?-n:n});
  $('countAll').textContent=data.length;$('countReady').textContent=data.filter(o=>o.complete&&!o.attached).length;$('countWait').textContent=data.filter(o=>!o.complete).length;
@@ -190,6 +203,19 @@ function render(){
  return `<article id="order-${esc(o.id)}" class="card order ${o.complete?'ready':'wait'}"><div class="order-head"><div><h3>${esc(o.code)} ${o.refit?'<span class="pill blue">Rifacimento</span>':''}</h3><div class="muted">${esc(o.client||'Cliente non indicato')}</div></div><span class="pill ${o.attached?'blue':o.complete?'green':'yellow'}">${o.attached?'Agganciato':o.complete?'Pronto':'In attesa'}</span></div><div class="order-meta"><b>${esc(o.color||'Colore non indicato')}</b>${o.category==='Barre 900000'?` · <span class="pill ${o.barStatus==='painted'?'green':'yellow'}">${o.barStatus==='painted'?'Verniciato':'Da verniciare'}</span>`:''} · ${esc(o.category)}<br>Quantità: ${esc(o.qty||'Non indicata')}<br>Avanzamento: ${match?'<span class="pill green">Presente in lista</span>':'<span class="pill yellow">Non trovato in lista</span>'}${match?'<br>Consegna lista: '+dateFmt(match.due):''}<br>Scadenza: ${dateFmt(due)} ${o.newDue&&o.due?`<span class="muted">(originaria ${dateFmt(o.due)})</span>`:''}${comp?'<br>'+esc(comp):''}<br>Pacchi: ${(o.packages||[]).length}</div>${barMsg?`<div class="notice">${esc(barMsg)}</div>`:''}${colorMsg}<details><summary class="muted" style="margin-top:10px">Pacchi, ubicazioni e dettagli</summary>${pk}<div class="package">Note: ${esc(o.notes||'Nessuna')}</div>${o.category==='Barre 900000'?`<div class="package"><b>Stato barre:</b> ${o.barStatus==='painted'?'Verniciato':'Da verniciare'}${o.paintedAt?' · '+dateFmt(o.paintedAt.slice(0,10)):''}<div class="actions" style="margin-top:8px"><button onclick="toggleBarPaint('${o.id}')">${o.barStatus==='painted'?'Annulla verniciatura':'Segna come verniciato'}</button></div></div>`:''}<div class="actions" style="margin-top:9px"><button onclick="editOrder('${o.id}')">Modifica dati</button><button onclick="addPackage('${o.id}')">+ Pacco</button></div></details><div class="order-bottom"><label class="checkline"><input type="checkbox" ${o.attached?'checked':''} onchange="toggleAttached('${o.id}',this.checked)"> Già agganciato</label><button onclick="removeOrder('${o.id}')" style="padding:8px 10px;color:#a21c13;background:#fff0ee">Elimina</button></div></article>`;
  }).join('');
 }
+function renderAttached(){
+ const q=($('attachedSearch')?.value||'').toLowerCase().trim();
+ const cat=$('attachedCategory')?.value||'all';
+ let list=data.filter(o=>o.attached&&(cat==='all'||o.category===cat)&&[o.code,o.client,o.color,o.category].join(' ').toLowerCase().includes(q));
+ const sort=$('attachedSort')?.value||'recent',dir=$('attachedDirection')?.value||'asc';
+ list.sort((a,b)=>{let av,bv;if(sort==='color'){av=(a.color||'').toLowerCase();bv=(b.color||'').toLowerCase()}else if(sort==='due'){av=a.newDue||a.due||'9999';bv=b.newDue||b.due||'9999'}else if(sort==='code'){av=(a.code||'').toLowerCase();bv=(b.code||'').toLowerCase()}else if(sort==='category'){av=(a.category||'').toLowerCase();bv=(b.category||'').toLowerCase()}else{av=Number(a.createdAt||parseInt(a.id,36))||0;bv=Number(b.createdAt||parseInt(b.id,36))||0}let n=av>bv?1:av<bv?-1:0;return dir==='desc'?-n:n});
+ $('attachedCount').textContent=data.filter(o=>o.attached).length;
+ $('attachedSummary').textContent=`${list.length} risultati · ${data.filter(o=>o.attached).length} ordini agganciati in totale`;
+ $('attachedEmpty').classList.toggle('hidden',list.length>0);
+ $('attachedList').innerHTML=list.map(o=>{const due=o.newDue||o.due;const places=(o.packages||[]).map(p=>p.location).filter(Boolean);return `<article class="card order ${o.complete?'ready':'wait'}"><div class="order-head"><div><h3>${esc(o.code)}</h3><div class="muted">${esc(o.client||'Cliente non indicato')}</div></div><span class="pill blue">Agganciato</span></div><div class="order-meta"><b>${esc(o.color||'Colore non indicato')}</b> · ${esc(o.category)}<br>Scadenza: ${dateFmt(due)}<br>Pacchi: ${(o.packages||[]).length}${places.length?'<br>Ubicazione: '+esc([...new Set(places)].join(' · ')):''}${o.category==='Barre 900000'?'<br>Stato barre: '+(o.barStatus==='painted'?'Verniciato':'Da verniciare'):''}</div><div class="order-bottom"><label class="checkline"><input type="checkbox" checked onchange="toggleAttached('${o.id}',this.checked)"> Già agganciato</label><button onclick="editOrder('${o.id}')">Modifica</button><button onclick="addPackage('${o.id}')">+ Pacco</button></div></article>`}).join('');
+}
+$('attachedSearch').oninput=renderAttached;$('attachedCategory').onchange=renderAttached;$('attachedSort').onchange=renderAttached;$('attachedDirection').onchange=renderAttached;
+
 function findScheduleMatch(o){return schedule.find(r=>baseCode(r.code)===baseCode(o.code))}
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -304,9 +330,15 @@ $('scheduleSearch').oninput=renderSchedule;$('scheduleSort').onchange=renderSche
 $('addManualSchedule').onclick=()=>{const code=$('manualSchCode').value.trim();if(!code){alert('Inserisci il numero ordine.');return}const r={code,client:$('manualSchClient').value.trim(),color:$('manualSchColor').value.trim(),due:$('manualSchDue').value,profile:$('manualSchProfile').value.trim(),sourceTypes:['Inserimento manuale'],conflicts:[]};const existing=schedule.find(x=>normCode(x.code)===normCode(code));if(existing){for(const k of ['client','color','due','profile'])if(r[k]&&!existing[k])existing[k]=r[k];else if(r[k]&&existing[k]&&r[k]!==existing[k])existing.conflicts=[...(existing.conflicts||[]),{field:k,old:existing[k],new:r[k]}];existing.sourceTypes=[...new Set([...(existing.sourceTypes||[]),'Inserimento manuale'])]}else schedule.unshift(r);saveScheduleData();['manualSchCode','manualSchClient','manualSchColor','manualSchDue','manualSchProfile'].forEach(id=>$(id).value='')};
 function renderScheduleDraft(){renderDraftRows()}
 $('readLabel').onclick=async()=>{let fs=[...$('labelPhotos').files];if(!fs.length){alert('Seleziona una fotografia dell’etichetta.');return}let txt=await ocrFiles(fs,$('labelStatus'));let m=txt.match(/\b\d{6,}(?:[_\s-](?:\d+|[AB]))?\b/);if(m&&!val('code'))$('code').value=m[0].replace(/\s|-/g,'_');let ral=txt.match(/\b(?:RAL\s*)?\d{4}\b/i);if(ral&&!val('color'))$('color').value=ral[0].toUpperCase();$('code').dispatchEvent(new Event('input'));$('labelStatus').textContent='Testo letto. Codice e colore proposti se riconosciuti: verifica i campi.';alert('OCR completato. Controlla e correggi codice, colore e quantità prima di salvare.');};
-$('export').onclick=()=>{let blob=new Blob([JSON.stringify({app:'ORDER CONTROL',version:6,exportedAt:new Date().toISOString(),orders:data,schedule},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='order-control-backup.json';a.click();URL.revokeObjectURL(a.href)};
+function updateBackupCounts(){if($('backupOrders'))$('backupOrders').textContent=data.length;if($('backupSchedule'))$('backupSchedule').textContent=schedule.length}
+$('export').onclick=()=>{const payload={app:'ORDER CONTROL',version:8,exportedAt:new Date().toISOString(),orders:data,schedule};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='order-control-trasferimento-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)};
 $('importBtn').onclick=()=>$('importFile').click();
-$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());let incoming=Array.isArray(obj)?obj:obj.orders;if(!Array.isArray(incoming))throw Error();if(confirm('Importare '+incoming.length+' ordini? I dati attuali verranno sostituiti.')){data=incoming;if(!Array.isArray(obj)&&Array.isArray(obj.schedule))schedule=obj.schedule;persist();saveScheduleData();alert('Backup importato.')}}catch(err){alert('File di backup non valido.')}e.target.value=''};
-render();renderSchedule();
+$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());const incoming=Array.isArray(obj)?obj:obj.orders;const incomingSchedule=Array.isArray(obj)?[]:(Array.isArray(obj.schedule)?obj.schedule:[]);if(!Array.isArray(incoming))throw Error('Formato non riconosciuto');const mode=prompt('Come vuoi importare?\n1 = UNISCI (consigliato: conserva i dati attuali e aggiunge quelli mancanti)\n2 = SOSTITUISCI (rimpiazza completamente l’archivio)\n\nScrivi 1 oppure 2.','1');if(mode===null)return;if(!['1','2'].includes(mode)){alert('Scelta non valida. Nessuna modifica eseguita.');return}if(mode==='2'&&!confirm('ATTENZIONE: verranno sostituiti '+data.length+' ordini e '+schedule.length+' righe attuali. Hai già esportato un backup?'))return;
+if(mode==='2'){data=incoming;schedule=incomingSchedule;}else{
+const known=new Set(data.map(o=>o.id).filter(Boolean));let addedO=0;for(const o of incoming){if(o.id&&known.has(o.id))continue;data.push(o);if(o.id)known.add(o.id);addedO++}
+const norm=v=>String(v||'').toUpperCase().replace(/\s/g,'').replace(/[-–]/g,'_');const knownS=new Set(schedule.map(r=>norm(r.code)));let addedS=0;for(const r of incomingSchedule){const k=norm(r.code);if(!k||knownS.has(k))continue;schedule.push(r);knownS.add(k);addedS++}
+alert('Unione completata. Nuovi ordini: '+addedO+'. Nuove righe avanzamento: '+addedS+'. I record già presenti sono stati mantenuti.');}
+persist();saveScheduleData();updateBackupCounts();if(mode==='2')alert('Archivio sostituito. Ordini importati: '+data.length+'. Righe avanzamento: '+schedule.length+'.');}catch(err){alert('File di backup non valido o danneggiato. Nessun dato importato.')}finally{e.target.value=''}};
+render();renderAttached();renderSchedule();updateBackupCounts();
 </script>
 </body></html>
